@@ -34,6 +34,7 @@ Deno.serve(async (req) => {
     return json(req, { ok: true });
   }
 
+  if (me.role !== "student") return fail(req, "role", 403);
   const plan = clean(form.get("plan"), 20);
   const { data: planRow } = await db.from("plans").select("id, name, price_pkr, audience, active").eq("id", plan).maybeSingle();
   if (!planRow || !planRow.active || planRow.audience !== "student" || planRow.price_pkr <= 0) return fail(req, "plan");

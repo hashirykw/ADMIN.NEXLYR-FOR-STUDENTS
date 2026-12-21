@@ -2,6 +2,7 @@
 //
 // kind=student → creates the student's login in one step, joins a teacher's class if a class code
 //                was given, and files the payment slip for a paid plan (admin approves it later).
+// kind=parent  → creates a parent login tied to one student, using the code the student shares.
 // kind=teacher → files a teacher application for the admin to approve.
 //
 // Improves on the englishwithsxa fee-slip flow: the account exists the moment the form is sent
@@ -22,7 +23,7 @@ Deno.serve(async (req) => {
 
   const db = service();
   const ip = await ipHash(req);
-  const kind = clean(form.get("kind"), 10) === "teacher" ? "teacher" : "student";
+  const asked = clean(form.get("kind"), 10), kind = asked === "teacher" || asked === "parent" ? asked : "student";
   if (!(await allow(db, `${kind}:${ip}`, kind === "teacher" ? 3 : 6, 60))) return fail(req, "too_many", 429);
 
   const name = clean(form.get("name"), 80);
@@ -44,6 +45,24 @@ Deno.serve(async (req) => {
     if (error) return fail(req, "server", 500);
     await notifyAdmins(db, "New teacher application", `${name} · ${list("subjects").join(", ") || "subjects not given"}`, "/#teachers");
     return json(req, { ok: true, kind });
+  }
+
+  // owner addresses can only be created in the Supabase dashboard (see 005: admin_invites)
+  const { count: reserved } = await db.from("admin_invites").select("email", { count: "exact", head: true }).eq("email", email);
+  if (reserved) return fail(req, "email_taken", 409);
+
+  // ───────── parent account ─────────
+  if (kind === "parent") {
+    const pass = String(form.get("password") ?? ""), code = clean(form.get("child_code"), 20).toUpperCase().replace(/\s/g, "");
+    if (pass.length < 8 || pass.length > 72) return fail(req, "password");
+    const { count: found } = await db.from("parent_codes").select("code", { count: "exact", head: true }).eq("code", code);
+    if (!found) return fail(req, "code");
+    const { data: made, error: pErr } = await db.auth.admin.createUser({ email, password: pass, email_confirm: true, user_metadata: { full_name: name, phone, country } });
+    if (pErr || !made?.user) return fail(req, /already|registered|exists/i.test(pErr?.message ?? "") ? "email_taken" : "server", 409);
+    const { error: roleErr } = await db.rpc("set_role", { p_user: made.user.id, p_role: "parent" });
+    const { data: link } = await db.rpc("link_child", { p_code: code, p_parent: made.user.id });
+    if (roleErr || !link?.ok) { await db.auth.admin.deleteUser(made.user.id); return fail(req, "server", 500); }
+    return json(req, { ok: true, kind, child: link.name });
   }
 
   // ───────── student account ─────────

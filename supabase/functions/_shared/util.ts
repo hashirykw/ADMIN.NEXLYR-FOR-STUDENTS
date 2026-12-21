@@ -37,7 +37,7 @@ export async function caller(req: Request, db: SupabaseClient) {
   if (!data?.user) return null;
   const { data: p } = await db.from("profiles").select("id, role, code, full_name, status").eq("id", data.user.id).single();
   if (!p || p.status !== "active") return null;
-  return p as { id: string; role: "student" | "teacher" | "admin"; code: string; full_name: string; status: string };
+  return p as { id: string; role: "student" | "teacher" | "admin" | "parent"; code: string; full_name: string; status: string };
 }
 
 export async function ipHash(req: Request): Promise<string> {
