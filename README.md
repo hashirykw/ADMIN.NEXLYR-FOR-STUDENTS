@@ -2,7 +2,7 @@
 
 Two things live in this repo:
 
-1. **The panel** (`index.html` + `assets/`) for `admin.students.nexlyr.solutions`. Admins and teachers sign in to the same page; each sees their own menu.
+1. **The panel** (`index.html` + `assets/`) for `admin-students.nexlyr.solutions`. Admins and teachers sign in to the same page; each sees their own menu.
 2. **The whole backend** (`supabase/`): database tables, security rules, storage buckets and the four server functions. The student site (`NEXLYR-FOR-STUDENTS`) talks to the same Supabase project.
 
 Static files, no build step. With no Supabase keys in `assets/js/config.js` the panel runs in **preview mode** with sample data. On the sign-in page, pick Admin or Teacher to look around.
@@ -51,7 +51,7 @@ Rough AI cost per check, using a Sonnet-class model at about 3k tokens in and 1.
 5. **Secrets**:
    ```
    supabase secrets set ANTHROPIC_API_KEY=sk-ant-…            # leave out until you're ready: checks return labelled preview reports
-   supabase secrets set ALLOWED_ORIGINS=https://students.nexlyr.solutions,https://admin.students.nexlyr.solutions
+   supabase secrets set ALLOWED_ORIGINS=https://students.nexlyr.solutions,https://admin-students.nexlyr.solutions
    supabase secrets set IP_SALT=<any long random text>
    ```
 6. **Keys in both sites**: paste the URL and publishable key into `assets/js/config.js` here and in `NEXLYR-FOR-STUDENTS`.
@@ -61,7 +61,7 @@ Rough AI cost per check, using a Sonnet-class model at about 3k tokens in and 1.
    ```
    After that, add other admins from **Settings → Admins**.
 8. **Payment accounts**: Settings → Payment accounts. Until you add them, students see "Account details coming soon" and a WhatsApp button.
-9. **Vercel**: one project per repo. `NEXLYR-FOR-STUDENTS` → `students.nexlyr.solutions`, this repo → `admin.students.nexlyr.solutions`.
+9. **Vercel**: one project per repo. `NEXLYR-FOR-STUDENTS` → `students.nexlyr.solutions`, this repo → `admin-students.nexlyr.solutions`.
 
 ---
 

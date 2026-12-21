@@ -2,7 +2,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const ALLOWED = (Deno.env.get("ALLOWED_ORIGINS") ??
-  "https://students.nexlyr.solutions,https://admin.students.nexlyr.solutions,http://localhost:3000,http://localhost:5173,http://127.0.0.1:8080")
+  "https://students.nexlyr.solutions,https://admin-students.nexlyr.solutions,http://localhost:3000,http://localhost:5173,http://127.0.0.1:8080")
   .split(",").map((s) => s.trim()).filter(Boolean);
 
 export function cors(req: Request): Record<string, string> {
