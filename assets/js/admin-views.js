@@ -114,7 +114,7 @@
   }
   function credBox(pairs, phone, message) {
     return `<div class="cred" style="margin-top:16px">${Object.entries(pairs).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
-      <div class="row" style="margin-top:8px"><button class="btn btn-line btn-sm" type="button" onclick='NX.copy(${JSON.stringify(message)})'>Copy message</button>${phone ? `<a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="${esc(wa(phone, message))}">Send on WhatsApp</a>` : ""}</div>
+      <div class="row" style="margin-top:8px"><button class="btn btn-line btn-sm" type="button" data-copy="${esc(message)}">Copy message</button>${phone ? `<a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="${esc(wa(phone, message))}">Send on WhatsApp</a>` : ""}</div>
       <p class="hint">Shown once. Send it now; it isn't stored anywhere you can see again.</p>`;
   }
 

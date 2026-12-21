@@ -39,7 +39,7 @@ Rough AI cost per check, using a Sonnet-class model at about 3k tokens in and 1.
 
 1. **Create the Supabase project** in the new account. Note the project URL and the **publishable** key (Settings → API).
 2. **Run the database files**: in the SQL editor, run these in order:
-   `supabase/migrations/20261120000001_core.sql` → `…02_security.sql` → `…03_seed.sql`
+   `supabase/migrations/20261120000001_core.sql` → `…02_security.sql` → `…03_seed.sql` → `…04_grants.sql`
    Or, with the Supabase CLI linked to the project, run `supabase db push`.
 3. **Auth settings** (Authentication → URL configuration):
    Site URL `https://students.nexlyr.solutions`. Add the redirect URL `https://students.nexlyr.solutions/portal`.
@@ -76,7 +76,7 @@ assets/js/admin-views.js   admin pages: overview, slips, students, teachers, bil
 assets/js/teacher-views.js teacher pages: my class, students, reports to review, notes, lectures, billing, public page
 assets/js/admin-app.js     sign-in, menu, router, notification bell
 assets/js/report.js        examiner report renderer (same file as the student site)
-supabase/migrations/       001 tables · 002 security, storage and every RPC · 003 plans, subjects, settings
+supabase/migrations/       001 tables · 002 security, storage and every RPC · 003 plans, subjects, settings · 004 Data API access
 supabase/functions/        register · payment · admin · ai-check (+ _shared/util.ts)
 ```
 

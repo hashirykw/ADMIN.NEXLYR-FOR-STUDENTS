@@ -42,7 +42,7 @@ export async function caller(req: Request, db: SupabaseClient) {
 
 export async function ipHash(req: Request): Promise<string> {
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || "unknown";
-  const salt = Deno.env.get("IP_SALT") ?? "nexlyr-students";
+  const salt = Deno.env.get("IP_SALT") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "nexlyr-students";
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + ip));
   return Array.from(new Uint8Array(buf)).slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -62,6 +62,9 @@ export async function notifyAdmins(db: SupabaseClient, title: string, body: stri
 }
 
 export const clean = (v: unknown, max = 200) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max);
+/** Like clean(), but keeps line breaks and tabs: for questions, answers and mark schemes. */
+export const cleanText = (v: unknown, max = 8000) =>
+  String(v ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, max);
 export const emailOk = (e: string) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i.test(e);
 export const phoneOk = (p: string) => p.replace(/\D/g, "").length >= 7 && p.replace(/\D/g, "").length <= 15;
 

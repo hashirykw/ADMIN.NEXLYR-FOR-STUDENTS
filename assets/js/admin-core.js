@@ -72,9 +72,10 @@
 
   function table(cols, rows, empty) {
     if (!rows.length) return `<div class="empty">${esc(empty || "Nothing here yet.")}</div>`;
-    return `<div class="table-wrap"><table class="table"><thead><tr>${cols.map((c) => `<th${c.right ? ' style="text-align:right"' : ""}>${esc(c.h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((c) => `<td${c.cls ? ` class="${c.cls}"` : ""}>${c.v(r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    return `<div class="table-wrap"><table class="table"><thead><tr>${cols.map((c) => `<th${c.right ? ' style="text-align:right"' : ""}>${esc(c.h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((c) => `<td data-l="${esc(c.h)}"${c.cls ? ` class="${c.cls}"` : ""}>${c.v(r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   }
   const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast("Copied."); } catch (e) { toast("Copy didn't work; select it instead."); } };
+  document.addEventListener("click", (e) => { const c = e.target.closest("[data-copy]"); if (c) copy(c.dataset.copy); });
   const wa = (phone, text) => `https://wa.me/${String(phone || "").replace(/\D/g, "").replace(/^0/, "92")}?text=${encodeURIComponent(text)}`;
 
   // ───────── preview data ─────────

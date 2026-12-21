@@ -94,3 +94,20 @@ a.kpi:hover { border-color: var(--color-line); }
 .form > .btn-sm { justify-self: start; }
 
 .mono { overflow-wrap: anywhere; }
+
+/* phones: each table row becomes a card, so its buttons are always on screen */
+@media (max-width: 700px) {
+  .view .table-wrap { overflow: visible; border: 0; }
+  .view .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .view .table, .view .table tbody { display: grid; gap: var(--space-sm); }
+  .view .table tr { display: grid; gap: var(--space-2xs); padding: var(--space-md); border: var(--rule); border-radius: var(--radius-md); background: var(--color-paper-2); }
+  .view .table td, .view .table td.acts-cell { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 2px var(--space-sm); align-items: baseline; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .view .table tbody tr:hover td { background: none; }
+  .view .table td > * { grid-column: 2; }
+  .view .table td > br { display: none; }
+  .view .table td::before { content: attr(data-l); grid-column: 1; grid-row: 1; color: var(--color-ink-3); font-size: var(--text-xs); font-weight: 600; }
+  .view .table td.acts-cell { display: block; margin-top: var(--space-2xs); }
+  .view .table td.acts-cell::before, .view .table td:empty { display: none; }
+  .view .table .cell-main b { max-width: none; white-space: normal; }
+  .view .acts { justify-content: flex-start; flex-wrap: wrap; }
+}
