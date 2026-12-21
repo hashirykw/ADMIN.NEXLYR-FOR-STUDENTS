@@ -38,7 +38,7 @@
   const mark = () => { const v = route().v; $$("#railNav a").forEach((a) => a.setAttribute("aria-current", a.dataset.v === v ? "page" : "false")); };
   N.refreshCounts = async () => {
     if (N.me.role !== "admin") return;
-    try { counts = live ? must(await db.rpc("admin_overview")) : { pending_payments: P.payments.filter((p) => p.status === "pending").length, pending_teachers: P.applications.filter((a) => a.status === "pending").length }; } catch (e) {}
+    try { counts = live ? { ...must(await db.rpc("admin_overview")), new_leads: (await db.from("leads").select("id", { count: "exact", head: true }).eq("status", "new")).count } : { new_leads: 2, pending_payments: P.payments.filter((p) => p.status === "pending").length, pending_teachers: P.applications.filter((a) => a.status === "pending").length }; } catch (e) {}
     rail();
   };
   const toggle = $("#railToggle");

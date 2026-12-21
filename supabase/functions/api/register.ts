@@ -1,4 +1,4 @@
-// POST /functions/v1/register  (multipart/form-data, no login needed)
+// POST /functions/v1/api/register  (multipart/form-data, no login needed)
 //
 // kind=student → creates the student's login in one step, joins a teacher's class if a class code
 //                was given, and files the payment slip for a paid plan (admin approves it later).
@@ -8,12 +8,12 @@
 // Improves on the englishwithsxa fee-slip flow: the account exists the moment the form is sent
 // (the student can sign in and use the Free plan straight away), the slip is tied to that account,
 // and the admin gets a bell notification instead of a WhatsApp forward.
-import { allow, clean, cors, emailOk, fail, ipHash, json, notifyAdmins, phoneOk, saveSlip, service } from "../_shared/util.ts";
+import { allow, clean, cors, emailOk, fail, ipHash, json, notifyAdmins, phoneOk, saveSlip, service } from "./util.ts";
 
 const PAID = ["student", "pro"];
 const METHODS = ["Bank transfer", "JazzCash", "Easypaisa", "Raast", "Card / abroad"];
 
-Deno.serve(async (req) => {
+export default async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   if (req.method !== "POST") return fail(req, "method", 405);
 
@@ -116,4 +116,4 @@ Deno.serve(async (req) => {
   }
 
   return json(req, { ok: true, kind, code: profile?.code, plan: planRow.name, teacher, pending });
-});
+};

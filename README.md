@@ -89,3 +89,12 @@ supabase/functions/        register · payment · admin · ai-check (+ _shared/u
 - The student's answer goes to the model marked as data, with an instruction to ignore anything inside it that asks for marks.
 
 Designed and built by Nexlyr Solutions.
+
+## Live backend (22 December 2026)
+
+- Supabase project `nexlyr-for-students` (ref `pklonzjnwvtkddksfjza`, Mumbai, free plan). Migrations 001 to 006 are applied. On the project they were applied as four steps: core, security, seed_and_grants, classroom_and_leads.
+- One edge function, `api`, with routes /register, /payment, /admin and /ai-check. Deploy: `supabase functions deploy api --no-verify-jwt`.
+- **First admin login:** Supabase dashboard, Authentication, Users, Add user, with nexlyr.solutions@gmail.com and "Auto confirm user" on. It becomes an admin by itself (see `admin_invites` in 005).
+- **AI marking:** add `ANTHROPIC_API_KEY` under Edge Functions, Secrets. Until then reports are labelled as demos and nothing is counted.
+- Leads from the public demo form land in the panel under Leads.
+- Tables ready, screens still to build: planner, assignments, live classes, register, marks, parent portal, teacher page colours.

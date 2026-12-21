@@ -1,4 +1,4 @@
-// POST /functions/v1/ai-check  (JSON, signed in)
+// POST /functions/v1/api/ai-check  (JSON, signed in)
 // Marks one answer the way a Cambridge examiner would and returns an examiner-report JSON.
 //
 // Cost control (same idea as englishwithsxa, improved):
@@ -7,7 +7,7 @@
 //  · a monthly AI budget pauses the checker on its own; admins can pause it by hand
 //  · failed checks never count against the student
 // No ANTHROPIC_API_KEY set yet → returns a clearly labelled demo report and counts nothing.
-import { allow, caller, clean, cleanText, cors, fail, json, service } from "../_shared/util.ts";
+import { allow, caller, clean, cleanText, cors, fail, json, service } from "./util.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const API = "https://api.anthropic.com/v1/messages";
@@ -100,7 +100,7 @@ function demoReport(max: number, answer: string) {
   }, max);
 }
 
-Deno.serve(async (req) => {
+export default async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   if (req.method !== "POST") return fail(req, "method", 405);
   const db = service();
@@ -199,4 +199,4 @@ Deno.serve(async (req) => {
     await db.from("checks").update({ status: "failed", error: String((e as Error).message).slice(0, 500) }).eq("id", id);
     return fail(req, "ai_error", 502);
   }
-});
+};

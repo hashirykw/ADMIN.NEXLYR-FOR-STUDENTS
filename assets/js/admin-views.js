@@ -463,8 +463,39 @@
     };
   }
 
+  // ───────── leads: everyone who filled in the demo form ─────────
+  async function leads(el) {
+    let show = "new"; const S = [["new", "New"], ["contacted", "Contacted"], ["joined", "Joined"], ["closed", "Closed"]];
+    const sample = P.leads = P.leads || [{ id: 1, who: "parent", name: "Sample Parent", phone: "+92 300 1112223", detail: "Physics and Maths, O Level", page: "/for-parents", status: "new", created_at: new Date(Date.now() - 36e5).toISOString() }, { id: 2, who: "teacher", name: "Sample Teacher", phone: "+92 321 4445556", detail: "Chemistry 5070", page: "/", status: "new", created_at: new Date(Date.now() - 9e6).toISOString() }, { id: 3, who: "student", name: "Sample Student", phone: "+92 333 7778889", detail: "", page: "/demo", status: "contacted", created_at: new Date(Date.now() - 9e7).toISOString() }];
+    const say = { student: (n) => `Hi ${n}, this is Hashir from Nexlyr. Thanks for trying the demo. Which subjects are you sitting this session? I'll set up your free account with you.`, parent: (n) => `Hello ${n}, this is Hashir from Nexlyr. Thank you for trying the parent view. Which subjects does your child take? I'll help you both get started.`, teacher: (n) => `Hello ${n}, this is Hashir from Nexlyr. Thank you for trying the teacher panel. How many students do you teach, and in which subject? I can walk you through your own page.` };
+    el.innerHTML = `<div class="bar"><div class="seg" role="tablist">${S.map(([v, l], i) => `<label><input type="radio" name="ls" value="${v}" ${i ? "" : "checked"}><span>${l}</span></label>`).join("")}</div><button class="btn btn-line btn-sm" type="button" id="ldCsv">Download as CSV</button></div><div id="ldT"></div>`;
+    let rows = [];
+    async function load() {
+      rows = live ? must(await db.from("leads").select("*").eq("status", show).order("created_at", { ascending: false }).limit(500)) : sample.filter((r) => r.status === show);
+      $("#ldT").innerHTML = table([
+        { h: "When", v: (r) => `<span title="${esc(date(r.created_at))}">${esc(ago(r.created_at))}</span>` }, { h: "Name", v: (r) => `<div class="cell-main"><b>${esc(r.name)}</b><small class="mono">${esc(r.phone)}</small></div>` },
+        { h: "Who", v: (r) => pill(r.who, r.who[0].toUpperCase() + r.who.slice(1)) }, { h: "Said", v: (r) => esc(r.detail || "—") }, { h: "From page", v: (r) => `<small class="mono muted">${esc(r.page || "—")}</small>` },
+        { h: "", cls: "acts-cell", v: (r) => `<div class="acts"><a class="btn btn-primary btn-sm" target="_blank" rel="noopener" data-wa="${r.id}" href="${esc(wa(r.phone, say[r.who](r.name.split(" ")[0])))}">WhatsApp</a>${S.filter(([v]) => v !== r.status && v !== "new").map(([v, l]) => `<button class="btn btn-ghost btn-sm" type="button" data-id="${r.id}" data-st="${v}">${l}</button>`).join("")}</div>` }
+      ], rows, show === "new" ? "No new leads yet. Share the demo link and they'll land here and in the bell." : "None.");
+    }
+    const move = async (id, st) => { if (live) must(await db.from("leads").update({ status: st }).eq("id", id).select("id")); else sample.find((r) => r.id === id).status = st; load(); };
+    el.onchange = (e) => { if (e.target.name === "ls") { show = e.target.value; load(); } };
+    el.onclick = (e) => { const d = e.target.dataset; if (d.st) move(+d.id, d.st).catch((x) => toast(x.message)); else if (d.wa && show === "new") setTimeout(() => move(+d.wa, "contacted").catch(() => {}), 400);
+      if (e.target.id === "ldCsv") { const q = (v) => `"${String(v == null ? "" : v).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([["When,Who,Name,Phone,Said,Page"].concat(rows.map((r) => [r.created_at, r.who, r.name, r.phone, r.detail, r.page].map(q).join(","))).join("\n")], { type: "text/csv" })); a.download = "nexlyr-leads.csv"; a.click(); } };
+    await load();
+  }
+
+  // ───────── growth: the numbers an investor asks for ─────────
+  async function growth(el) {
+    const g = live ? must(await db.rpc("admin_growth")) : { mrr_students: 9990, mrr_teachers: 12000, ai_cost_30: 2310, paying: 8, students: 64, active_7: 21, active_30: 40, parents: 6, teachers: 2, renewals: { ended: 5, renewed: 3 }, months: ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, i) => ({ m, new: 3 + i * 4, checks: 20 + i * 31, revenue: i * 4200 })) };
+    const mrr = +g.mrr_students + +g.mrr_teachers, max = (k) => Math.max(1, ...g.months.map((x) => +x[k])), ch = (t, k, f) => `<section><h2>${t}</h2><div class="chart" role="img" aria-label="${t} by month" style="height:150px">${g.months.map((x) => `<i style="height:${Math.max(2, (x[k] / max(k)) * 100)}%" title="${x.m}: ${f(x[k])}"></i>`).join("")}</div><p class="muted" style="display:flex;justify-content:space-between">${g.months.map((x) => `<span>${x.m}<br><b>${f(x[k])}</b></span>`).join("")}</p></section>`;
+    el.innerHTML = `<div class="kpis"><div class="kpi"><span>Income each month</span><b>${rs(mrr)}</b><small>${rs(g.mrr_students)} students, ${rs(g.mrr_teachers)} teachers</small></div><div class="kpi"><span>Left after AI costs</span><b>${mrr ? pct(mrr - g.ai_cost_30, mrr) + "%" : "—"}</b><small>AI cost ${rs(Math.round(g.ai_cost_30))} in 30 days</small></div><div class="kpi"><span>Students who pay</span><b>${pct(g.paying, g.students)}%</b><small>${g.paying} of ${g.students}</small></div><div class="kpi"><span>Renewed</span><b>${g.renewals.ended ? pct(g.renewals.renewed, g.renewals.ended) + "%" : "—"}</b><small>${g.renewals.renewed} of ${g.renewals.ended} plans that ended</small></div><div class="kpi"><span>Active students</span><b>${g.active_7}</b><small>this week, ${g.active_30} in 30 days</small></div><div class="kpi"><span>Teachers and parents</span><b>${g.teachers} / ${g.parents}</b><small>accounts</small></div></div>${ch("Money in", "revenue", rs)}${ch("New students", "new", String)}${ch("Answers checked", "checks", String)}`;
+  }
+
   N.adminViews = {
     overview: { title: "Overview", run: overview },
+    leads: { title: "Leads", run: leads, count: "new_leads" },
+    growth: { title: "Growth", run: growth },
     payments: { title: "Payment slips", run: payments, count: "pending_payments" },
     students: { title: "Students", run: students },
     teachers: { title: "Teachers", run: teachers, count: "pending_teachers" },
@@ -477,6 +508,6 @@
     ai: { title: "AI settings", run: ai },
     settings: { title: "Settings", run: settings }
   };
-  N.adminGroups = [["Today", ["overview", "payments", "teachers"]], ["People", ["students", "billing"]], ["Learning", ["checks", "notes", "lectures"]], ["Setup", ["plans", "subjects", "ai", "settings"]]];
+  N.adminGroups = [["Today", ["leads", "overview", "payments", "teachers", "growth"]], ["People", ["students", "billing"]], ["Learning", ["checks", "notes", "lectures"]], ["Setup", ["plans", "subjects", "ai", "settings"]]];
   Object.assign(N, { notesView, lecturesView, openCheck, subjectsList: subjects, credBox });
 })();

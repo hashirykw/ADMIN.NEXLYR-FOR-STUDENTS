@@ -1,10 +1,10 @@
-// POST /functions/v1/payment  (multipart/form-data, signed in)
+// POST /functions/v1/api/payment  (multipart/form-data, signed in)
 // A signed-in student upgrades / renews a plan, or a teacher pays a monthly invoice, by sending a slip.
-import { allow, caller, clean, cors, fail, json, notifyAdmins, saveSlip, service } from "../_shared/util.ts";
+import { allow, caller, clean, cors, fail, json, notifyAdmins, saveSlip, service } from "./util.ts";
 
 const METHODS = ["Bank transfer", "JazzCash", "Easypaisa", "Raast", "Card / abroad"];
 
-Deno.serve(async (req) => {
+export default async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   if (req.method !== "POST") return fail(req, "method", 405);
   const db = service();
@@ -46,4 +46,4 @@ Deno.serve(async (req) => {
   await db.from("payments").insert({ kind: "plan", student_id: me.id, plan_id: plan, months, amount_pkr: planRow.price_pkr * months, method, reference, slip_path: slip, payer_note: note });
   await notifyAdmins(db, "New payment slip", `${me.full_name} (${me.code}) · ${planRow.name} × ${months} · Rs ${planRow.price_pkr * months}`, "/#payments");
   return json(req, { ok: true, plan: planRow.name });
-});
+};

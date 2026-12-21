@@ -1,7 +1,7 @@
-// POST /functions/v1/admin  (JSON, admins only)
+// POST /functions/v1/api/admin  (JSON, admins only)
 // Everything that needs the service role: creating teacher / admin logins, resetting passwords,
 // suspending accounts and granting plans by hand. Every action is written to audit_log.
-import { caller, classCode, clean, cors, emailOk, fail, json, randomPassword, service } from "../_shared/util.ts";
+import { caller, classCode, clean, cors, emailOk, fail, json, randomPassword, service } from "./util.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 type Body = Record<string, unknown>;
@@ -39,7 +39,7 @@ async function makeTeacher(db: SupabaseClient, b: { name: string; email: string;
   return { user_id: uid, code, slug, class_code, email: b.email, password };
 }
 
-Deno.serve(async (req) => {
+export default async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   if (req.method !== "POST") return fail(req, "method", 405);
   const db = service();
@@ -118,4 +118,4 @@ Deno.serve(async (req) => {
     const m = (e as Error).message;
     return fail(req, m === "email_taken" ? m : "server", m === "email_taken" ? 409 : 500);
   }
-});
+};
