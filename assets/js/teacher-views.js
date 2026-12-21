@@ -77,7 +77,7 @@
         if (live) {
           const fd = new FormData(); fd.set("invoice_id", i.id); fd.set("method", d.method); fd.set("reference", d.reference); if (file) fd.set("proof", file);
           const { data: s } = await db.auth.getSession();
-          const r = await fetch(`${N.C.SUPABASE_URL}/functions/v1/api/payment`, { method: "POST", headers: { apikey: N.C.SUPABASE_KEY, Authorization: "Bearer " + s.session.access_token }, body: fd }).then((x) => x.json()).catch(() => ({ ok: false }));
+          const r = await fetch("/fn/payment", { method: "POST", headers: { apikey: N.C.SUPABASE_KEY, Authorization: "Bearer " + s.session.access_token }, body: fd }).then((x) => x.json()).catch(() => ({ ok: false }));
           if (!r.ok) throw new Error(r.reason === "already_pending" ? "A slip for this invoice is already under review." : "Couldn't send it. Try again.");
         } else pays.push({ invoice_id: i.id, status: "pending" });
         toast("Slip sent. Nexlyr will confirm it soon."); billing(el);
