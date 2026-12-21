@@ -97,4 +97,4 @@ Designed and built by Nexlyr Solutions.
 - **First admin login:** Supabase dashboard, Authentication, Users, Add user, with nexlyr.solutions@gmail.com and "Auto confirm user" on. It becomes an admin by itself (see `admin_invites` in 005).
 - **AI marking:** add `ANTHROPIC_API_KEY` under Edge Functions, Secrets. Until then reports are labelled as demos and nothing is counted.
 - Leads from the public demo form land in the panel under Leads.
-- Tables ready, screens still to build: planner, assignments, live classes, register, marks, parent portal, teacher page colours.
+- Student, parent and teacher screens for all of 005 are built: `assets/js/teacher-class.js` here; `portal-class.js` and `parent.js` on the student site. Public teacher pages are served by `api/teacher.mjs` at `/t/<slug>`.

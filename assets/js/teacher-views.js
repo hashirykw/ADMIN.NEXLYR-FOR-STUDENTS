@@ -22,7 +22,7 @@
         <a class="kpi" href="#notes"><span>Notes published</span><b>${o.notes}</b><small>on your public page</small></a>
         <a class="kpi" href="#lectures"><span>Recorded lectures</span><b>${o.lectures}</b><small>for your class</small></a>
       </div>
-      <a class="link" target="_blank" rel="noopener" href="${esc(N.C.STUDENT_SITE)}/teachers?t=${esc(o.slug)}">See your public page ↗</a>`;
+      <a class="link" target="_blank" rel="noopener" href="${esc(N.C.STUDENT_SITE)}/t/${esc(o.slug)}">See your public page ↗</a>`;
     $("#cpL").onclick = () => copy(link); $("#cpM").onclick = () => copy(msg);
   }
 
@@ -63,7 +63,7 @@
     const pays = live ? must(await db.from("payments").select("id, invoice_id, status, amount_pkr, created_at").eq("kind", "teacher_invoice").order("created_at", { ascending: false })) : P.payments.filter((p) => p.kind === "teacher_invoice");
     const pending = (id) => pays.some((p) => p.invoice_id === id && p.status === "pending");
     el.innerHTML = `<p class="muted">One invoice a month: students in your class during that month × your rate. Pay by bank transfer, JazzCash or Easypaisa and upload the slip.</p>` + table([
-      { h: "Month", v: (i) => esc(date(i.month, { month: "long", year: "numeric" })) }, { h: "Students", v: (i) => `<span class="num">${i.students} × ${esc(rs(i.rate))}</span>` },
+      { h: "Month", v: (i) => (i.kind === "setup" ? "Setup, paid once" : esc(date(i.month, { month: "long", year: "numeric" }))) }, { h: "Students", v: (i) => i.kind === "setup" ? "—" : `<span class="num">${i.students} × ${esc(rs(i.rate))}</span>` },
       { h: "Amount", v: (i) => `<b class="num">${esc(rs(i.amount_pkr))}</b>` }, { h: "Status", v: (i) => i.status === "unpaid" && pending(i.id) ? pill("pending", "Slip under review") : pill(i.status) },
       { h: "", cls: "acts-cell", v: (i) => i.status === "unpaid" && !pending(i.id) ? `<button class="btn btn-primary btn-sm" data-pay="${i.id}">Pay with slip</button>` : "" }
     ], inv, "No invoices yet. The first one arrives on the 1st of next month.");
@@ -95,7 +95,7 @@
       <div class="field"><span class="label">Photo</span><input class="input" type="file" name="photo" accept="image/*" style="padding-top:12px"><small>Square photo works best. It shows on your public page.</small></div>
       <label class="switch ok"><input type="checkbox" name="pub" ${t.is_public ? "checked" : ""}> Show my page publicly</label>
       <button class="btn btn-primary" type="submit">Save my page</button></form></section>
-      <a class="link" target="_blank" rel="noopener" href="${esc(N.C.STUDENT_SITE)}/teachers?t=${esc(t.slug)}">See your public page ↗</a>`;
+      <a class="link" target="_blank" rel="noopener" href="${esc(N.C.STUDENT_SITE)}/t/${esc(t.slug)}">See your public page ↗</a>`;
     $("#pg").onsubmit = async (e) => {
       e.preventDefault(); const f = e.target, b = f.querySelector("[type=submit]"); btn(b, "loading");
       const codes = $$("input[name=sub]:checked", f).map((x) => x.value), levels = [...new Set(subs.filter((s) => codes.includes(s.code)).map((s) => s.level))];
