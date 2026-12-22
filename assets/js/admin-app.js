@@ -52,7 +52,8 @@
   }
   let token = 0;
   async function show() {
-    const { v, params } = route(), my = ++token, el = $("#view");
+    const { v, params } = route(), my = ++token, was = $("#view"), el = was.cloneNode(false);
+    was.replaceWith(el);   // a slow page still loading writes to the old element, never over the new one
     $("#viewTitle").textContent = views[v].title; document.title = `${views[v].title} · Nexlyr for Students admin`; mark();
     el.innerHTML = `<div class="skel" style="height:96px"></div><div class="skel" style="height:320px"></div>`;
     try { await views[v].run(el, params); if (my !== token) return; }
@@ -79,9 +80,10 @@
   async function boot() {
     const me = await whoAmI();
     if (!me) { $("#login").hidden = false; $("#shell").hidden = true; return; }
-    if (me.role === "student" || me.status !== "active") {
+    const NOT = { student: ["This is a student account. Students use", "/portal", "the student portal"], parent: ["This is a parent account. Parents use", "/parent", "the parent page"] }[me.role];
+    if (NOT || me.status !== "active") {
       $("#login").hidden = false; $("#shell").hidden = true;
-      $("#lErr").innerHTML = me.role === "student" ? `This is a student account. Students use <a class="link" href="${esc(N.C.STUDENT_SITE)}/portal">the student portal</a>.` : "This account is paused. Contact Nexlyr.";
+      $("#lErr").innerHTML = NOT ? `${NOT[0]} <a class="link" href="${esc(N.C.STUDENT_SITE)}${NOT[1]}">${NOT[2]}</a>.` : "This account is paused. Contact Nexlyr.";
       $("#lErr").hidden = false; if (live) await db.auth.signOut(); return;
     }
     N.me = me;
