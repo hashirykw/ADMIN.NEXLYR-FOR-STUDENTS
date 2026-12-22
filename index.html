@@ -28,11 +28,12 @@
 
 <!-- sign in -->
 <main class="login" id="login" hidden>
+  <div class="lg-a" aria-hidden="true"><svg viewBox="0 0 73 100"><defs><linearGradient id="lgx" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="62" y2="76"><stop offset="0" stop-color="#5CE2FD"/><stop offset=".36" stop-color="#18C8F0"/><stop offset="1" stop-color="#0A6CBC"/></linearGradient></defs><g style="--i:0"><path fill="url(#lgx)" d="M0 -120h12.2V80h-12.2z"/><path fill="#fff" opacity=".3" d="M0 -120h3.6V80h-3.6z"/><path fill="#F3F4F1" d="M0 83h12.2l-6.1 17z"/></g><g style="--i:1"><path fill="url(#lgx)" d="M15.2 -120h12.2V80h-12.2z"/><path fill="#fff" opacity=".3" d="M15.2 -120h3.6V80h-3.6z"/><path fill="#F3F4F1" d="M15.2 83h12.2l-6.1 17z"/></g><g style="--i:2"><path fill="url(#lgx)" d="M30.4 -120h12.2V80h-12.2z"/><path fill="#fff" opacity=".3" d="M30.4 -120h3.6V80h-3.6z"/><path fill="#F3F4F1" d="M30.4 83h12.2l-6.1 17z"/></g><g style="--i:3"><path fill="url(#lgx)" d="M45.6 -120h12.2V52h-12.2z"/><path fill="#fff" opacity=".3" d="M45.6 -120h3.6V52h-3.6z"/><path fill="#F3F4F1" d="M45.6 55h12.2l-6.1 17z"/></g><g style="--i:4"><path fill="url(#lgx)" d="M60.8 -120h12.2V52h-12.2z"/><path fill="#fff" opacity=".3" d="M60.8 -120h3.6V52h-3.6z"/><path fill="#F3F4F1" d="M60.8 55h12.2l-6.1 17z"/></g></svg><p>Every student, every mark, every payment.</p></div>
   <form class="panel form login-card" id="loginForm" novalidate>
     <img class="login-logo" src="/assets/img/panel-logo.svg" alt="Nexlyr" width="64" height="64">
-    <div><h1>Nexlyr for Students</h1><p class="muted">Admin and teacher panel</p></div>
+    <div><h1>Welcome back.</h1><p class="muted">Sign in to the admin or teacher panel.</p></div>
     <div class="field"><label for="lEmail">Email</label><input class="input" id="lEmail" type="email" autocomplete="username" required></div>
-    <div class="field"><label for="lPass">Password</label><input class="input" id="lPass" type="password" autocomplete="current-password" required></div>
+    <div class="field"><label for="lPass">Password</label><div class="lp"><input class="input" id="lPass" type="password" autocomplete="current-password" required><button type="button" class="link" onclick="var i=document.getElementById('lPass'),t=i.type==='password';i.type=t?'text':'password';this.textContent=t?'Hide':'Show'">Show</button></div></div>
     <p class="note note-bad" id="lErr" hidden></p>
     <button class="btn btn-primary btn-lg" type="submit">Sign in</button>
     <div class="preview-roles" id="previewRoles" hidden>
@@ -49,6 +50,7 @@
     <header class="topbar">
       <h1 class="view-title" id="viewTitle">Overview</h1>
       <div class="row topbar-actions">
+        <button class="btn btn-line btn-sm jb" type="button" id="jump"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
         <a class="btn btn-ghost btn-sm" id="siteLink" href="#" target="_blank" rel="noopener">Student site</a>
         <button class="md" type="button" id="md" aria-label="Switch between paper and ink"><span>Paper</span><span>Ink</span></button>
         <button class="btn btn-line btn-icon bell" type="button" id="bell" aria-label="Notifications"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><b class="bell-n" id="bellN" hidden>0</b></button>
@@ -75,6 +77,7 @@
 <script defer src="/assets/js/dash.js"></script>
 <script defer src="/assets/js/report.js"></script>
 <script defer src="/assets/js/admin-views.js"></script>
+<script defer src="/assets/js/admin-home.js"></script>
 <script defer src="/assets/js/teacher-views.js"></script>
 <script defer src="/assets/js/teacher-class.js"></script>
 <script defer src="/assets/js/ink.js"></script>

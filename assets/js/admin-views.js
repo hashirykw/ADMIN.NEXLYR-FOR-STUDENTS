@@ -8,25 +8,6 @@
   async function subjects() { if (!live) return N.D.subjects; if (!N._subs) N._subs = must(await db.from("subjects").select("*").order("level", { ascending: false }).order("sort")); N.subjects = N._subs; return N._subs; }
   async function teachersLite() { if (!live) return P.teachers.map((t) => ({ id: t.id, name: t.name })); return must(await db.from("teachers").select("id, display_name").order("display_name")).map((t) => ({ id: t.id, name: t.display_name })); }
 
-  // ───────── overview ─────────
-  async function overview(el) {
-    const o = live ? must(await db.rpc("admin_overview")) : {
-      students: P.students.length, new_students_7d: 3, paying: 3, teachers: P.teachers.length, class_students: 2, pending_payments: P.payments.filter((p) => p.status === "pending").length,
-      pending_teachers: P.applications.filter((a) => a.status === "pending").length, checks_today: 6, checks_month: 142, ai_cost_month: 1310, revenue_month: 11495, unpaid_invoices: 1000, budget: 50000, paused: P.settings.ai_paused,
-      by_day: Array.from({ length: 30 }, (_, i) => ({ d: new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10), n: Math.round(2 + Math.abs(Math.sin(i / 3)) * 9 + (i > 20 ? 4 : 0)), cost: 0 })) };
-    const S = window.NX_DASH; let leadsN = 2; if (live) { const r = await db.from("leads").select("id", { count: "exact", head: true }).eq("status", "new"); leadsN = r.count || 0; }
-    el.innerHTML = `
-      ${!live ? `<div class="note note-warn"><span><b>Preview mode.</b> No database connected; this is sample data. Add the Supabase URL and key in <span class="mono">assets/js/config.js</span>.</span></div>` : ""}
-      ${o.paused ? `<div class="note note-bad"><span><b>The AI checker is paused.</b> Students see the pause message. <a class="link" href="#ai">Turn it back on</a></span></div>` : ""}
-      <div class="d-view"><div class="dg"><section class="dp ik s5"><h2>Waiting for you</h2>${[["payments", "card", "Payment slips", "Approve one and the plan starts", o.pending_payments], ["teachers", "people", "Teacher applications", "Read, then accept or decline", o.pending_teachers], ["leads", "bell", "New leads", "People who asked about Nexlyr", leadsN], ["billing", "money", "Unpaid teacher invoices", "All months together", rs(o.unpaid_invoices)]].map(([k, i, t, s, v]) => `<a class="d-row" href="#${k}">${S.ic(i)}<span><b>${t}</b><small>${s}</small></span><span class="n">${v}</span></a>`).join("")}</section>
-        <section class="dp s7"><header><h2>This month</h2><a class="link" href="#growth">Growth</a></header><div class="kpis"><div class="kpi"><span>Revenue</span><b>${rs(o.revenue_month)}</b><small>approved slips</small></div><div class="kpi"><span>Paying students</span><b>${o.paying}</b><small>Student and Pro</small></div><a class="kpi" href="#students"><span>Students</span><b>${o.students}</b><small>${o.new_students_7d} new in 7 days</small></a><a class="kpi" href="#teachers"><span>Teachers</span><b>${o.teachers}</b><small>${o.class_students} students in classes</small></a></div></section>
-        <section class="dp s8"><header><h2>Answers marked, last 30 days</h2><a class="link" href="#checks">${o.checks_month} this month</a></header><div id="oG" style="position:relative"></div></section>
-        <section class="dp s4"><header><h2>AI budget</h2><a class="link" href="#ai">Settings</a></header><div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap">${S.gauge(Math.min(100, pct(o.ai_cost_month, o.budget)), pct(o.ai_cost_month, o.budget) + "%", "used")}<p style="flex:1 1 130px"><b>${rs(Math.round(o.ai_cost_month))}</b> of ${rs(o.budget)} spent. ${o.checks_today} answers marked today.</p></div></section></div></div>`;
-    const seen = Object.fromEntries((o.by_day || []).map((d) => [d.d, d.n])), D30 = Array.from({ length: 30 }, (_, i) => { const d = new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10); return { d, n: seen[d] || 0 }; });
-    if (!o.checks_month && !D30.some((d) => d.n)) $("#oG").innerHTML = S.empty("No answers marked yet.", "The graph starts with the first one.");
-    else S.graph($("#oG"), { now: D30.map((d) => ({ d: d.d, v: d.n })), prev: D30.map((d) => ({ d: d.d, v: null })), fmt: { full: (v) => `${v} answer${v === 1 ? "" : "s"}` } });
-  }
-
   // ───────── payments ─────────
   async function payments(el) {
     let status = "pending";
@@ -75,7 +56,7 @@
     el.innerHTML = `<div class="bar"><input class="input" id="sq" type="search" placeholder="Search name, email, phone or NX- code"><span class="muted" id="sc"></span></div><div id="sT"></div>`;
     let rows = [];
     async function load() {
-      const q = $("#sq").value.trim();
+      const q = $("#sq").value.trim(); N.unconf = live ? Object.fromEntries((must(await db.rpc("admin_unconfirmed")) || []).map((x) => [x.id, x])) : {};
       rows = live ? must(await db.rpc("admin_students", { p_q: q || null })) : P.students.filter((s) => !q || (s.name + s.email + s.code + s.phone).toLowerCase().includes(q.toLowerCase()));
       $("#sc").textContent = rows.length + " shown";
       $("#sT").innerHTML = table([
@@ -84,8 +65,8 @@
         { h: "Checks", v: (s) => `<span class="num">${s.checks_month}</span>` },
         { h: "Country", v: (s) => esc(s.country) },
         { h: "Joined", v: (s) => esc(short(s.created_at)) },
-        { h: "", cls: "acts-cell", v: (s) => `<div class="acts">${s.status !== "active" ? pill("suspended") : ""}<button class="btn btn-line btn-sm" data-s="${s.id}">Manage</button></div>` }
-      ], rows, "No students match.");
+        { h: "", cls: "acts-cell", v: (s) => `<div class="acts">${s.status !== "active" ? pill("suspended") : ""}${N.unconf[s.id] ? pill("pending", "email not confirmed") : ""}<button class="btn btn-line btn-sm" data-s="${s.id}">Manage</button></div>` }
+      ], rows, q ? "No students match." : "No students yet. They show up here the moment they sign up.");
     }
     let t; $("#sq").addEventListener("input", () => { clearTimeout(t); t = setTimeout(load, 250); });
     $("#sT").addEventListener("click", (e) => { const id = e.target.dataset.s; if (id) manageStudent(rows.find((x) => x.id === id), load); });
@@ -99,10 +80,12 @@
         <h3>Give a plan by hand</h3>
         <form class="form" id="gp"><div class="grid-2"><div class="field"><label for="gpPlan">Plan</label><select class="select" id="gpPlan" name="plan"><option value="student">Student</option><option value="pro">Pro</option></select></div><div class="field"><label for="gpDays">Days</label><input class="input" id="gpDays" name="days" type="number" value="30" min="1" max="400"></div></div><button class="btn btn-primary btn-sm" type="submit">Add plan</button></form>
         <hr class="divider">
-        <div class="row"><button class="btn btn-line btn-sm" type="button" id="rp">Reset password</button><button class="btn btn-ghost btn-sm" type="button" id="sus">${s.status === "active" ? "Suspend account" : "Re-activate account"}</button></div>
+        <div class="row"><button class="btn btn-line btn-sm" type="button" id="rp">Reset password</button>${(N.unconf || {})[s.id] ? '<button class="btn btn-primary btn-sm" type="button" id="cfmE">Confirm email by hand</button>' : ""}<button class="btn btn-line btn-sm" type="button" id="frd">Free their device</button><button class="btn btn-ghost btn-sm" type="button" id="sus">${s.status === "active" ? "Suspend account" : "Re-activate account"}</button></div>
         <div id="out"></div>
       </div>`);
     body.querySelector("#gp").addEventListener("submit", async (e) => { e.preventDefault(); const b = e.target.querySelector("button"); btn(b, "loading"); try { await fn("grant_plan", { user_id: s.id, plan_id: e.target.plan.value, days: +e.target.days.value }); btn(b, "success", 1500); reload(); } catch (er) { btn(b, "error", 1500); toast(er.message); } });
+    const act = (id, name, said) => { const b = body.querySelector(id); if (b) b.onclick = async () => { btn(b, "loading"); try { if (live) must(await db.rpc(name, { p_student: s.id })); btn(b, "success", 1500); toast(said); reload(); } catch (er) { btn(b, "error", 1500); toast(er.message); } }; };
+    act("#cfmE", "admin_confirm_email", "Email confirmed. They can use their checks."); act("#frd", "admin_free_device", "Device freed. A brother or sister can now sign up on it.");
     body.querySelector("#rp").addEventListener("click", async (e) => { btn(e.target, "loading"); try { const r = await fn("reset_password", { user_id: s.id }); btn(e.target, null); body.querySelector("#out").innerHTML = credBox({ Email: s.email, "New password": r.password }, s.phone, `Your Nexlyr for Students password was reset.\nEmail: ${s.email}\nPassword: ${r.password}\nSign in: ${N.C.STUDENT_SITE}/portal`); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } });
     body.querySelector("#sus").addEventListener("click", async (e) => { const st = s.status === "active" ? "suspended" : "active"; btn(e.target, "loading"); try { await fn("set_status", { user_id: s.id, status: st }); s.status = st; close(); toast(st === "suspended" ? "Account suspended." : "Account active again."); reload(); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } });
   }
@@ -488,7 +471,6 @@
   }
 
   N.adminViews = {
-    overview: { title: "Overview", run: overview },
     leads: { title: "Leads", run: leads, count: "new_leads" },
     growth: { title: "Growth", run: growth },
     payments: { title: "Payment slips", run: payments, count: "pending_payments" },
@@ -503,6 +485,6 @@
     ai: { title: "AI settings", run: ai },
     settings: { title: "Settings", run: settings }
   };
-  N.adminGroups = [["Today", ["leads", "overview", "payments", "teachers", "growth"]], ["People", ["students", "billing"]], ["Learning", ["checks", "notes", "lectures"]], ["Setup", ["plans", "subjects", "ai", "settings"]]];
+  N.adminGroups = [["Today", ["overview", "visitors", "leads", "payments", "growth"]], ["People", ["students", "teachers", "billing"]], ["Learning", ["checks", "notes", "lectures"]], ["Setup", ["plans", "subjects", "ai", "settings"]]];
   Object.assign(N, { notesView, lecturesView, openCheck, subjectsList: subjects, credBox });
 })();

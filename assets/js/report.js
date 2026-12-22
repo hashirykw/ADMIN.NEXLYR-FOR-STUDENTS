@@ -76,6 +76,7 @@
         <div><h4>Credited</h4>${list(r.credited, "list-ticks")}</div>
         <div><h4>Needed for more marks</h4>${list(r.missed, "list-miss")}</div>
       </section>
+      ${r.basic_errors && r.basic_errors.length ? `<section class="sheet-sec"><h4>Errors to fix <small>(${r.basic_errors.length})</small></h4><ul class="errs">${r.basic_errors.map((x) => { const [a, b] = String(x).split(/\s*(?:->|→)\s*/); return `<li>${b ? `<s>${esc(a)}</s><b>${esc(b)}</b>` : esc(a)}</li>`; }).join("")}</ul></section>` : ""}
       <section class="sheet-sec"><h4>How to improve</h4>${r.improve && r.improve.length ? `<ol>${r.improve.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : '<p class="annot-empty">Nothing to add.</p>'}</section>
       ${r.model_answer ? `<section class="sheet-sec"><h4>Model answer</h4><div class="model-box">${esc(r.model_answer)}</div></section>` : ""}
       ${r.flags && r.flags.length && !r.demo ? `<section class="sheet-sec"><h4>For your teacher</h4><div class="flags">${r.flags.map((f) => `<span>${esc(f)}</span>`).join("")}</div></section>` : ""}
