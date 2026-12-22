@@ -9,20 +9,11 @@
     const msg = `Join my class on Nexlyr for Students to get your answers marked like a Cambridge examiner.\n\n1. Open ${link}\n2. Create your free account (class code ${o.class_code} is filled in)\n\nYou get 20 AI checks a month, my notes and my recorded lectures.`;
     el.innerHTML = `
       ${o.billing_status !== "active" ? `<div class="note note-bad"><span><b>Your class is paused</b> until the unpaid invoice is settled. Students can't use Academy checks meanwhile. <a class="link" href="#billing">Pay now</a></span></div>` : ""}
-      <section class="panel two">
-        <div class="stack"><h2>Your class code</h2><p class="big-code">${esc(o.class_code)}</p><p class="muted">Students type this when they sign up, or under Class in their portal.</p></div>
-        <div class="stack"><p class="muted">Or send them this link; the code fills in by itself.</p><p class="mono" style="word-break:break-all">${esc(link)}</p>
-          <div class="row"><button class="btn btn-line btn-sm" type="button" id="cpL">Copy link</button><button class="btn btn-line btn-sm" type="button" id="cpM">Copy invite message</button><a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Share on WhatsApp</a></div></div>
-      </section>
-      <div class="kpis">
-        <a class="kpi" href="#students"><span>Students in your class</span><b>${o.students}</b><small>${o.checks_per_student} AI checks each a month</small></a>
-        <a class="kpi" href="#checks"><span>Checks this month</span><b>${o.checks_this_month}</b><small>${o.avg_percent != null ? `average ${o.avg_percent}%, last 30 days` : "no marks yet"}</small></a>
-        <a class="kpi" href="#billing"><span>This month so far</span><b>${esc(rs(o.this_month_bill))}</b><small>${o.students} × ${esc(rs(o.rate))}</small></a>
-        <a class="kpi ${o.unpaid ? "kpi-warn" : ""}" href="#billing"><span>Unpaid invoices</span><b>${esc(rs(o.unpaid))}</b><small>${o.unpaid ? "pay with a slip" : "all settled"}</small></a>
-        <a class="kpi" href="#notes"><span>Notes published</span><b>${o.notes}</b><small>on your public page</small></a>
-        <a class="kpi" href="#lectures"><span>Recorded lectures</span><b>${o.lectures}</b><small>for your class</small></a>
-      </div>
-      <a class="link" target="_blank" rel="noopener" href="${esc(N.C.STUDENT_SITE)}/t/${esc(o.slug)}">See your public page ↗</a>`;
+      <div id="tHome"></div>`;
+    const S = window.NX_DASH, first = (N.me.full_name || o.name).split(" ")[0], say = [`${o.students} student${o.students === 1 ? "" : "s"}`, `${o.checks_this_month} answers marked this month`, o.unpaid ? `${rs(o.unpaid)} unpaid` : ""].filter(Boolean).join(", ") + ".";
+    S.teacherHome($("#tHome"), { title: "Good to see you" + (live ? ", " + esc(first) : ""), sub: esc(say), actions: '<a class="btn btn-primary" href="#checks">Review marks</a><a class="btn btn-line" href="#assignments">Set work</a>', student: (x) => "#checks?student=" + encodeURIComponent(x.id),
+      load: async (d) => (live ? must(await db.rpc("teacher_stats", { p_days: d })) : window.NX_SAMPLE.teacher(d)),
+      extra: `<section class="dp code-p"><div><h2>Your class code</h2><p class="big-code">${esc(o.class_code)}</p></div><div><p class="mono">${esc(link)}</p><div class="row"><a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Share on WhatsApp</a><button class="btn btn-line btn-sm" type="button" id="cpL">Copy link</button><button class="btn btn-line btn-sm" type="button" id="cpM">Copy invite</button><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${esc(N.C.STUDENT_SITE)}/t/${esc(o.slug)}">Your public page</a></div></div></section>` });
     $("#cpL").onclick = () => copy(link); $("#cpM").onclick = () => copy(msg);
   }
 

@@ -28,22 +28,20 @@
     sessionStorage.setItem("nx-admin-preview", JSON.stringify(admin ? { id: "a-1", role: "admin", code: "NXA-1", full_name: "Hashir", email: "nexlyr.solutions@gmail.com", status: "active" } : { id: "t-0001", role: "teacher", code: "NXT-101", full_name: "Sample Physics Teacher", email: "physics@example.com", status: "active" }));
     boot();
   })); }
-  $("#signOut").addEventListener("click", async () => { if (live) await db.auth.signOut(); sessionStorage.removeItem("nx-admin-preview"); location.hash = ""; location.reload(); });
+  document.addEventListener("click", async (e) => { if (!e.target.closest("[data-signout]")) return; if (live) await db.auth.signOut(); sessionStorage.removeItem("nx-admin-preview"); location.hash = ""; location.reload(); });
 
   // ───────── rail ─────────
-  function rail() {
-    $("#railNav").innerHTML = groups.map(([g, keys]) => `<div class="grp">${esc(g)}</div>` + keys.map((k) => `<a href="#${k}" data-v="${k}"><span>${esc(views[k].title)}</span>${views[k].count && counts[views[k].count] ? `<span class="cnt">${counts[views[k].count]}</span>` : ""}</a>`).join("")).join("");
-    mark();
-  }
-  const mark = () => { const v = route().v; $$("#railNav a").forEach((a) => a.setAttribute("aria-current", a.dataset.v === v ? "page" : "false")); };
+  const IC = { overview: "home", leads: "bell", payments: "card", teachers: "people", growth: "up", students: "people", billing: "money", checks: "check", notes: "notes", lectures: "play", plans: "card", subjects: "courses", ai: "gear", settings: "gear", register: "register", assignments: "work", marks: "reports", live: "live", page: "web", look: "look" }, SD = window.NX_DASH; let bar = null;
+  const ALL = () => groups.flatMap((g) => g[1]);
+  function build() { if (bar) bar.destroy(); bar = SD.shell({ side: $("#side"), groups: groups.map(([g, k]) => [g, k.map((x) => [x, views[x].title, IC[x] || "home", null, { overview: "Home", payments: "Slips", assignments: "Set work", checks: "Reports" }[x]])]), bar: N.me.role === "admin" ? ["overview", "payments", "students", "checks"] : ["overview", "students", "assignments", "checks"], me: { name: N.me.full_name || N.me.code, sub: N.me.email || N.me.code, used: 1, limit: 1 }, foot: '<div class="ds-foot"><button type="button" data-signout>Sign out</button></div>' }); $("[data-dock]").closest(".ds-foot").remove(); $("#side").insertAdjacentHTML("afterbegin", `<a class="ds-brand" href="#overview"><img src="/assets/img/nexlyr-logo.svg" alt="" width="24" height="38"><span>NEXLYR<small>${N.me.role === "admin" ? "Admin" : "Teacher panel"}</small></span></a>`); mark(); }
+  function rail() { if (!bar) build(); ALL().forEach((k) => views[k].count && bar.count(k, counts[views[k].count] || 0)); }
+  const mark = () => bar && bar.mark(route().v);
   N.refreshCounts = async () => {
     if (N.me.role !== "admin") return;
     try { counts = live ? { ...must(await db.rpc("admin_overview")), new_leads: (await db.from("leads").select("id", { count: "exact", head: true }).eq("status", "new")).count } : { new_leads: 2, pending_payments: P.payments.filter((p) => p.status === "pending").length, pending_teachers: P.applications.filter((a) => a.status === "pending").length }; } catch (e) {}
     rail();
   };
-  const toggle = $("#railToggle");
-  toggle.addEventListener("click", () => { const o = $("#rail").classList.toggle("open"); toggle.setAttribute("aria-expanded", o); });
-  $("#railNav").addEventListener("click", () => { $("#rail").classList.remove("open"); toggle.setAttribute("aria-expanded", "false"); });
+  $("#md").onclick = () => { const R = document.documentElement, go = () => { R.dataset.mode = R.dataset.mode === "light" ? "dark" : "light"; try { localStorage.setItem("nx-panel-mode", R.dataset.mode); } catch (e) {} }; document.startViewTransition && !matchMedia("(prefers-reduced-motion:reduce)").matches ? document.startViewTransition(go) : go(); };
 
   // ───────── router ─────────
   function route() {
@@ -88,8 +86,6 @@
     }
     N.me = me;
     views = me.role === "admin" ? N.adminViews : N.teacherViews; groups = me.role === "admin" ? N.adminGroups : N.teacherGroups;
-    $("#roleLabel").textContent = me.role === "admin" ? "Admin" : "Teacher panel";
-    $("#meName").textContent = me.full_name || me.code; $("#meMail").textContent = me.email || "";
     $("#login").hidden = true; $("#shell").hidden = false;
     rail(); show(); bell(); N.refreshCounts();
     if (live) db.channel("bell:" + me.id).on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: "recipient_id=eq." + me.id }, (p) => { toast(p.new.title); bell(); N.refreshCounts(); }).subscribe();

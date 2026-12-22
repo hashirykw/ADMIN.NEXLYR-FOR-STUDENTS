@@ -98,3 +98,7 @@ Designed and built by Nexlyr Solutions.
 - **AI marking:** add `ANTHROPIC_API_KEY` under Edge Functions, Secrets. Until then reports are labelled as demos and nothing is counted.
 - Leads from the public demo form land in the panel under Leads.
 - Student, parent and teacher screens for all of 005 are built: `assets/js/teacher-class.js` here; `portal-class.js` and `parent.js` on the student site. Public teacher pages are served by `api/teacher.mjs` at `/t/<slug>`.
+
+## Dashboards
+- `supabase/migrations/20261222000007_progress.sql` stores watch time and builds the numbers behind the graphs (`my_stats`, `child_stats`, `teacher_stats`). It is already applied to the live database.
+- `assets/js/dash.js`, `assets/js/sample.js`, `assets/css/dash.css` and `assets/css/btn.css` are shared with the student site. Edit them there, then copy them here.

@@ -14,23 +14,15 @@
       students: P.students.length, new_students_7d: 3, paying: 3, teachers: P.teachers.length, class_students: 2, pending_payments: P.payments.filter((p) => p.status === "pending").length,
       pending_teachers: P.applications.filter((a) => a.status === "pending").length, checks_today: 6, checks_month: 142, ai_cost_month: 1310, revenue_month: 11495, unpaid_invoices: 1000, budget: 50000, paused: P.settings.ai_paused,
       by_day: Array.from({ length: 30 }, (_, i) => ({ d: new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10), n: Math.round(2 + Math.abs(Math.sin(i / 3)) * 9 + (i > 20 ? 4 : 0)), cost: 0 })) };
-    const max = Math.max(1, ...o.by_day.map((d) => d.n));
+    const S = window.NX_DASH; let leadsN = 2; if (live) { const r = await db.from("leads").select("id", { count: "exact", head: true }).eq("status", "new"); leadsN = r.count || 0; }
     el.innerHTML = `
       ${!live ? `<div class="note note-warn"><span><b>Preview mode.</b> No database connected; this is sample data. Add the Supabase URL and key in <span class="mono">assets/js/config.js</span>.</span></div>` : ""}
       ${o.paused ? `<div class="note note-bad"><span><b>The AI checker is paused.</b> Students see the pause message. <a class="link" href="#ai">Turn it back on</a></span></div>` : ""}
-      <div class="kpis">
-        <a class="kpi ${o.pending_payments ? "kpi-warn" : ""}" href="#payments"><span>Slips to review</span><b>${o.pending_payments}</b><small>approve to start plans</small></a>
-        <a class="kpi ${o.pending_teachers ? "kpi-warn" : ""}" href="#teachers"><span>Teacher applications</span><b>${o.pending_teachers}</b><small>waiting for you</small></a>
-        <a class="kpi" href="#students"><span>Students</span><b>${o.students}</b><small>+${o.new_students_7d} in 7 days</small></a>
-        <div class="kpi"><span>Paying students</span><b>${o.paying}</b><small>active Student / Pro</small></div>
-        <a class="kpi" href="#teachers"><span>Teachers</span><b>${o.teachers}</b><small>${o.class_students} students in classes</small></a>
-        <div class="kpi"><span>Revenue this month</span><b>${rs(o.revenue_month)}</b><small>approved slips</small></div>
-        <a class="kpi" href="#billing"><span>Unpaid teacher invoices</span><b>${rs(o.unpaid_invoices)}</b><small>all months</small></a>
-        <a class="kpi" href="#checks"><span>AI checks</span><b>${o.checks_month}</b><small>${o.checks_today} today · this month</small></a>
-        <a class="kpi ${o.ai_cost_month > o.budget * 0.8 ? "kpi-warn" : ""}" href="#ai"><span>AI cost this month</span><b>${rs(Math.round(o.ai_cost_month))}</b><small>${pct(o.ai_cost_month, o.budget)}% of ${rs(o.budget)} budget</small></a>
-      </div>
-      <section><div class="bar"><h2>Checks per day, last 30 days</h2></div>
-        <div class="chart" role="img" aria-label="Checks per day">${o.by_day.map((d) => `<i style="height:${Math.max(2, (d.n / max) * 100)}%" title="${esc(short(d.d))}: ${d.n} checks"></i>`).join("")}</div></section>`;
+      <div class="d-view"><div class="dg"><section class="dp ik s5"><h2>Waiting for you</h2>${[["payments", "card", "Payment slips", "Approve one and the plan starts", o.pending_payments], ["teachers", "people", "Teacher applications", "Read, then accept or decline", o.pending_teachers], ["leads", "bell", "New leads", "People who asked about Nexlyr", leadsN], ["billing", "money", "Unpaid teacher invoices", "All months together", rs(o.unpaid_invoices)]].map(([k, i, t, s, v]) => `<a class="d-row" href="#${k}">${S.ic(i)}<span><b>${t}</b><small>${s}</small></span><span class="n">${v}</span></a>`).join("")}</section>
+        <section class="dp s7"><header><h2>This month</h2><a class="link" href="#growth">Growth</a></header><div class="kpis"><div class="kpi"><span>Revenue</span><b>${rs(o.revenue_month)}</b><small>approved slips</small></div><div class="kpi"><span>Paying students</span><b>${o.paying}</b><small>Student and Pro</small></div><a class="kpi" href="#students"><span>Students</span><b>${o.students}</b><small>${o.new_students_7d} new in 7 days</small></a><a class="kpi" href="#teachers"><span>Teachers</span><b>${o.teachers}</b><small>${o.class_students} students in classes</small></a></div></section>
+        <section class="dp s8"><header><h2>Answers marked, last 30 days</h2><a class="link" href="#checks">${o.checks_month} this month</a></header><div id="oG" style="position:relative"></div></section>
+        <section class="dp s4"><header><h2>AI budget</h2><a class="link" href="#ai">Settings</a></header><div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap">${S.gauge(Math.min(100, pct(o.ai_cost_month, o.budget)), pct(o.ai_cost_month, o.budget) + "%", "used")}<p style="flex:1 1 130px"><b>${rs(Math.round(o.ai_cost_month))}</b> of ${rs(o.budget)} spent. ${o.checks_today} answers marked today.</p></div></section></div></div>`;
+    S.graph($("#oG"), { now: o.by_day.map((d) => ({ d: d.d, v: d.n })), prev: o.by_day.map((d) => ({ d: d.d, v: null })), fmt: { full: (v) => `${v} answer${v === 1 ? "" : "s"}` } });
   }
 
   // ───────── payments ─────────
