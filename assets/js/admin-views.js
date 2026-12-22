@@ -22,7 +22,9 @@
         <section class="dp s7"><header><h2>This month</h2><a class="link" href="#growth">Growth</a></header><div class="kpis"><div class="kpi"><span>Revenue</span><b>${rs(o.revenue_month)}</b><small>approved slips</small></div><div class="kpi"><span>Paying students</span><b>${o.paying}</b><small>Student and Pro</small></div><a class="kpi" href="#students"><span>Students</span><b>${o.students}</b><small>${o.new_students_7d} new in 7 days</small></a><a class="kpi" href="#teachers"><span>Teachers</span><b>${o.teachers}</b><small>${o.class_students} students in classes</small></a></div></section>
         <section class="dp s8"><header><h2>Answers marked, last 30 days</h2><a class="link" href="#checks">${o.checks_month} this month</a></header><div id="oG" style="position:relative"></div></section>
         <section class="dp s4"><header><h2>AI budget</h2><a class="link" href="#ai">Settings</a></header><div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap">${S.gauge(Math.min(100, pct(o.ai_cost_month, o.budget)), pct(o.ai_cost_month, o.budget) + "%", "used")}<p style="flex:1 1 130px"><b>${rs(Math.round(o.ai_cost_month))}</b> of ${rs(o.budget)} spent. ${o.checks_today} answers marked today.</p></div></section></div></div>`;
-    S.graph($("#oG"), { now: o.by_day.map((d) => ({ d: d.d, v: d.n })), prev: o.by_day.map((d) => ({ d: d.d, v: null })), fmt: { full: (v) => `${v} answer${v === 1 ? "" : "s"}` } });
+    const seen = Object.fromEntries((o.by_day || []).map((d) => [d.d, d.n])), D30 = Array.from({ length: 30 }, (_, i) => { const d = new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10); return { d, n: seen[d] || 0 }; });
+    if (!o.checks_month && !D30.some((d) => d.n)) $("#oG").innerHTML = S.empty("No answers marked yet.", "The graph starts with the first one.");
+    else S.graph($("#oG"), { now: D30.map((d) => ({ d: d.d, v: d.n })), prev: D30.map((d) => ({ d: d.d, v: null })), fmt: { full: (v) => `${v} answer${v === 1 ? "" : "s"}` } });
   }
 
   // ───────── payments ─────────

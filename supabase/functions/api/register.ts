@@ -8,6 +8,7 @@
 // Improves on the englishwithsxa fee-slip flow: the account exists the moment the form is sent
 // (the student can sign in and use the Free plan straight away), the slip is tied to that account,
 // and the admin gets a bell notification instead of a WhatsApp forward.
+import { issueCode } from "./verify.ts";
 import { allow, clean, cors, emailOk, fail, ipHash, json, notifyAdmins, phoneOk, saveSlip, service } from "./util.ts";
 
 const PAID = ["student", "pro"];
@@ -77,6 +78,14 @@ export default async (req: Request): Promise<Response> => {
   const paid = PAID.includes(plan) && planRow.price_pkr > 0;
   if (paid && (!proof || !proof.size) && !clean(form.get("reference"), 80)) return fail(req, "proof");
 
+  // One student, one free account: the same email, number or browser can't open a second one.
+  // A class code lifts the browser rule, so a school computer still works for a whole class.
+  const code = clean(form.get("class_code"), 12).toUpperCase();
+  const { data: t } = code ? await db.from("teachers").select("id, display_name").eq("class_code", code).maybeSingle() : { data: null };
+  const dev = clean(form.get("device"), 60), device = !t && /^[a-z0-9-]{16,60}$/i.test(dev) ? dev : null;
+  const { data: used } = await db.rpc("signup_taken", { p_email: email, p_phone: phone, p_device: device });
+  if (used) return fail(req, used, 409);
+
   const { data: created, error: authErr } = await db.auth.admin.createUser({
     email, password, email_confirm: true,
     user_metadata: { full_name: name, phone, country, level, school: clean(form.get("school"), 120) },
@@ -86,25 +95,25 @@ export default async (req: Request): Promise<Response> => {
     return fail(req, taken ? "email_taken" : "server", taken ? 409 : 500);
   }
   const uid = created.user.id;
+  const { data: keys } = await db.rpc("signup_keys_for", { p_email: email, p_phone: phone });
+  const { error: keyErr } = await db.from("signup_keys").insert({ user_id: uid, email_key: keys?.email, phone_key: keys?.phone, device_key: device });
+  if (keyErr) { await db.auth.admin.deleteUser(uid); return fail(req, (await db.rpc("signup_taken", { p_email: email, p_phone: phone, p_device: device })).data || "server", 409); }
   const { data: profile } = await db.from("profiles").select("code").eq("id", uid).single();
+  const mailed = await issueCode(db, uid, email);
 
   // optional class code → join teacher
   let teacher: string | null = null;
-  const code = clean(form.get("class_code"), 12).toUpperCase();
-  if (code) {
-    const { data: t } = await db.from("teachers").select("id, display_name").eq("class_code", code).maybeSingle();
-    if (t) {
-      await db.from("class_members").upsert({ teacher_id: t.id, student_id: uid, status: "active" });
-      await db.from("notifications").insert({ recipient_id: t.id, kind: "class", title: "New student in your class", body: `${name} (${profile?.code}) joined with your class code.`, link: "/#students" });
-      teacher = t.display_name;
-    }
+  if (t) {
+    await db.from("class_members").upsert({ teacher_id: t.id, student_id: uid, status: "active" });
+    await db.from("notifications").insert({ recipient_id: t.id, kind: "class", title: "New student in your class", body: `${name} (${profile?.code}) joined with your class code.`, link: "/#students" });
+    teacher = t.display_name;
   }
 
   // paid plan → slip
   let pending = false;
   if (paid) {
     const slip = await saveSlip(db, uid, proof);
-    if (slip === "bad") return json(req, { ok: true, code: profile?.code, teacher, pending: false, slip: "bad" });
+    if (slip === "bad") return json(req, { ok: true, code: profile?.code, teacher, mailed, pending: false, slip: "bad" });
     const months = Math.min(12, Math.max(1, parseInt(clean(form.get("months"), 2)) || 1));
     const method = METHODS.includes(clean(form.get("method"), 30)) ? clean(form.get("method"), 30) : "Bank transfer";
     await db.from("payments").insert({
@@ -115,5 +124,5 @@ export default async (req: Request): Promise<Response> => {
     pending = true;
   }
 
-  return json(req, { ok: true, kind, code: profile?.code, plan: planRow.name, teacher, pending });
+  return json(req, { ok: true, kind, code: profile?.code, plan: planRow.name, teacher, mailed, pending });
 };
