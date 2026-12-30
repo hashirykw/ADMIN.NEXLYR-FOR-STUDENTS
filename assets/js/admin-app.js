@@ -58,18 +58,28 @@
     catch (e) { if (my === token) el.innerHTML = `<div class="note note-bad"><span><b>This page didn't load.</b> ${esc(e.message || "")} <button class="link" type="button" onclick="location.reload()">Reload</button></span></div>`; }
     el.focus({ preventScroll: true }); window.scrollTo(0, 0);
   }
-  window.addEventListener("hashchange", () => { if (views) show(); });
+  window.addEventListener("hashchange", () => { $("#bellPanel").hidden = true; if ($("#m").classList.contains("open")) N.close(); if (views) show(); });
 
   // ───────── bell ─────────
   let notes = [];
   async function bell() {
     notes = live ? (await db.from("notifications").select("id, title, body, link, created_at, read_at").order("created_at", { ascending: false }).limit(30)).data || [] : P.notifications;
-    const un = notes.filter((n) => !n.read_at).length;
-    $("#bellN").hidden = !un; $("#bellN").textContent = un > 9 ? "9+" : un;
-    $("#bellList").innerHTML = notes.length ? notes.map((n) => `<li class="${n.read_at ? "" : "un"}" data-link="${esc(n.link || "")}"><b>${esc(n.title)}</b>${n.body ? `<br>${esc(n.body)}` : ""}<small>${esc(ago(n.created_at))}</small></li>`).join("") : `<li>Nothing yet.</li>`;
+    paintBell();
+  }
+  // what a notice is about decides its icon and which filter shows it
+  const KIND = (n) => { const t = `${n.link || ""} ${n.title || ""}`.toLowerCase(); return /pay|slip|bill|invoice|plan/.test(t) ? ["card", "Money"] : /teach|appl/.test(t) ? ["people", "People"] : /lead|student|join|parent/.test(t) ? ["user", "People"] : /check|mark|report|review|answer/.test(t) ? ["check", "Marking"] : ["bell", "Other"]; };
+  let bf = "All";
+  function paintBell() {
+    const un = notes.filter((n) => !n.read_at).length, G = ["All", ...["Money", "People", "Marking", "Other"].filter((g) => notes.some((n) => KIND(n)[1] === g))]; if (!G.includes(bf)) bf = "All";
+    $("#bellN").hidden = !un; $("#bellN").textContent = un > 9 ? "9+" : un; $("#bell").setAttribute("aria-label", un ? `Notifications, ${un} new` : "Notifications"); $("#bell").classList.toggle("ring", !!un);
+    $("#bellU").textContent = un ? `${un} new` : "All read"; $("#bellRead").hidden = !un; $("#bellF").hidden = G.length < 3; $("#bellF").innerHTML = G.map((g) => `<button type="button" data-g="${g}" aria-pressed="${g === bf}">${g}</button>`).join("");
+    const L = notes.filter((n) => bf === "All" || KIND(n)[1] === bf), day = (n) => (new Date(n.created_at).toDateString() === new Date().toDateString() ? "Today" : "Earlier"); let was = "";
+    $("#bellList").innerHTML = L.length ? L.map((n) => { const d = day(n), h = d === was ? "" : `<li class="bh">${(was = d)}</li>`; return `${h}<li class="bi${n.read_at ? "" : " un"}"><button type="button" data-link="${esc(n.link || "")}"><i>${SD.ic(KIND(n)[0])}</i><span><b>${esc(n.title)}</b>${n.body ? `<em>${esc(n.body)}</em>` : ""}<small>${esc(ago(n.created_at))}</small></span></button></li>`; }).join("") : `<li class="be"><i>${SD.ic("tick")}</i><b>You're all caught up.</b><small>New slips, leads and teachers land here.</small></li>`;
   }
   async function readAll() { const ids = notes.filter((n) => !n.read_at).map((n) => n.id); notes.forEach((n) => (n.read_at = n.read_at || new Date().toISOString())); if (live && ids.length) await db.from("notifications").update({ read_at: new Date().toISOString() }).in("id", ids); bell(); }
-  $("#bell").addEventListener("click", (e) => { e.stopPropagation(); const p = $("#bellPanel"); p.hidden = !p.hidden; });
+  $("#bell").addEventListener("click", (e) => { e.stopPropagation(); const p = $("#bellPanel"); p.hidden = !p.hidden; $("#bell").setAttribute("aria-expanded", !p.hidden); });
+  $("#bellF").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (b) { e.stopPropagation(); bf = b.dataset.g; paintBell(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#bellPanel").hidden) { $("#bellPanel").hidden = true; $("#bell").focus(); } });
   document.addEventListener("click", (e) => { if (!e.target.closest("#bellPanel, #bell")) $("#bellPanel").hidden = true; });
   $("#bellRead").addEventListener("click", readAll);
   $("#bellList").addEventListener("click", (e) => { const li = e.target.closest("[data-link]"); if (li && li.dataset.link) { location.hash = li.dataset.link.replace(/^\/?#?/, ""); $("#bellPanel").hidden = true; readAll(); } });
@@ -88,7 +98,7 @@
     views = me.role === "admin" ? N.adminViews : N.teacherViews; groups = me.role === "admin" ? N.adminGroups : N.teacherGroups;
     $("#login").hidden = true; $("#shell").hidden = false;
     rail(); show(); bell(); N.refreshCounts();
-    if (live) db.channel("bell:" + me.id).on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: "recipient_id=eq." + me.id }, (p) => { toast(p.new.title); bell(); N.refreshCounts(); }).subscribe();
+    $("#md").setAttribute("aria-label", "Switch between light and dark"); if (live) db.channel("bell:" + me.id).on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: "recipient_id=eq." + me.id }, (p) => { toast(p.new.title); bell(); N.refreshCounts(); }).subscribe();
   }
   boot();
 })();
