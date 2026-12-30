@@ -1,5 +1,5 @@
 /* Hallmark · genre: atmospheric · macrostructure: app shell (admin) · nav: N3 side-rail · footer: none
- * theme: custom (vibe: "midnight exam hall, examiner's red pen") · paper oklch(15.5% 0.022 250) · accent oklch(75.7% 0.143 225) cyan
+ * theme: custom (vibe: "midnight exam hall, examiner's red pen") · paper oklch(15.5% 0.022 250) · accent oklch(62.5% 0.222 28) red
  * display: Bricolage Grotesque · body: Instrument Sans · mono: JetBrains Mono
  * axes: dark / grotesk-sans / cool · enrichment: E-none (the product UI is the hero) · tone: technical, calm
  */
@@ -26,22 +26,22 @@
   --color-ink-3: oklch(65% 0.022 238);
   --color-scrim: oklch(10% 0.02 250 / 0.72);
 
-  /* Nexlyr cyan → blue */
-  --color-accent: oklch(75.7% 0.143 225);
-  --color-accent-2: oklch(82% 0.12 222);
-  --color-accent-deep: oklch(51.1% 0.142 249.3);
-  --color-accent-ink: oklch(17% 0.035 245);
-  --color-accent-wash: oklch(75.7% 0.143 225 / 0.12);
-  --color-bloom-1: oklch(51% 0.142 249 / 0.34);
-  --color-bloom-2: oklch(75.7% 0.143 225 / 0.13);
+  /* YourExaminer red */
+  --color-accent: oklch(62.5% 0.222 28);
+  --color-accent-2: oklch(76% 0.14 26);
+  --color-accent-deep: oklch(48% 0.19 28);
+  --color-accent-ink: oklch(15% 0.01 250);
+  --color-accent-wash: oklch(62.5% 0.222 28 / 0.12);
+  --color-bloom-1: oklch(48% 0.19 28 / 0.34);
+  --color-bloom-2: oklch(62.5% 0.222 28 / 0.13);
 
   --color-good: oklch(79% 0.15 160);
   --color-good-wash: oklch(79% 0.15 160 / 0.13);
   --color-warn: oklch(84% 0.14 82);
   --color-warn-wash: oklch(84% 0.14 82 / 0.13);
-  --color-bad: oklch(70% 0.18 25);
-  --color-bad-wash: oklch(70% 0.18 25 / 0.13);
-  --color-focus: oklch(86% 0.12 215);
+  --color-bad: oklch(80% 0.11 355);
+  --color-bad-wash: oklch(80% 0.11 355 / 0.14);
+  --color-focus: oklch(76% 0.14 26);
 
   /* the examiner's sheet */
   --color-sheet: oklch(97.6% 0.006 90);

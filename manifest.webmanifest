@@ -1,7 +1,7 @@
 {
-  "name": "Nexlyr Panel",
-  "short_name": "Nexlyr Panel",
-  "description": "Classes, marking and billing for Nexlyr teachers.",
+  "name": "YourExaminer Panel",
+  "short_name": "YourExaminer Panel",
+  "description": "Classes, marking and billing for YourExaminer teachers.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#07090D",

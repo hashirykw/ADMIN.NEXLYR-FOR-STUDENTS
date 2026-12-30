@@ -33,7 +33,7 @@
   // ───────── rail ─────────
   const IC = { overview: "home", visitors: "stats", leads: "bell", payments: "card", teachers: "people", growth: "up", students: "people", billing: "money", checks: "check", notes: "notes", lectures: "play", plans: "card", subjects: "courses", ai: "gear", settings: "gear", register: "register", assignments: "work", marks: "reports", live: "live", page: "web", look: "look" }, SD = window.NX_DASH; let bar = null;
   const ALL = () => groups.flatMap((g) => g[1]);
-  function build() { if (bar) bar.destroy(); bar = SD.shell({ side: $("#side"), groups: groups.map(([g, k]) => [g, k.map((x) => [x, views[x].title, IC[x] || "home", null, { overview: "Home", payments: "Slips", assignments: "Set work", checks: "Reports" }[x]])]), bar: N.me.role === "admin" ? ["overview", "visitors", "payments", "students"] : ["overview", "students", "assignments", "checks"], me: { name: N.me.full_name || N.me.code, sub: N.me.email || N.me.code, used: 1, limit: 1 }, foot: '<div class="ds-foot"><button type="button" data-signout>Sign out</button></div>' }); $("[data-dock]").closest(".ds-foot").remove(); $("#side").insertAdjacentHTML("afterbegin", `<a class="ds-brand" href="#overview"><img src="/assets/img/panel-logo.svg" alt="" width="42" height="42"><span>NEXLYR<small>${N.me.role === "admin" ? "Admin" : "Teacher panel"}</small></span></a>`); mark(); }
+  function build() { if (bar) bar.destroy(); bar = SD.shell({ side: $("#side"), groups: groups.map(([g, k]) => [g, k.map((x) => [x, views[x].title, IC[x] || "home", null, { overview: "Home", payments: "Slips", assignments: "Set work", checks: "Reports" }[x]])]), bar: N.me.role === "admin" ? ["overview", "visitors", "payments", "students"] : ["overview", "students", "assignments", "checks"], me: { name: N.me.full_name || N.me.code, sub: N.me.email || N.me.code, used: 1, limit: 1 }, foot: '<div class="ds-foot"><button type="button" data-signout>Sign out</button></div>' }); $("[data-dock]").closest(".ds-foot").remove(); $("#side").insertAdjacentHTML("afterbegin", `<a class="ds-brand" href="#overview"><img src="/assets/img/panel-logo.svg" alt="" width="42" height="42"><span>YourExaminer<small>${N.me.role === "admin" ? "Admin" : "Teacher panel"}</small></span></a>`); mark(); }
   function rail() { if (!bar) build(); ALL().forEach((k) => views[k].count && bar.count(k, counts[views[k].count] || 0)); }
   const mark = () => bar && bar.mark(route().v);
   N.refreshCounts = async () => {
@@ -52,7 +52,7 @@
   async function show() {
     const { v, params } = route(), my = ++token, was = $("#view"), el = was.cloneNode(false);
     was.replaceWith(el);   // a slow page still loading writes to the old element, never over the new one
-    $("#viewTitle").textContent = views[v].title; document.title = `${views[v].title} · Nexlyr for Students admin`; mark();
+    $("#viewTitle").textContent = views[v].title; document.title = `${views[v].title} · YourExaminer admin`; mark();
     el.innerHTML = `<div class="skel" style="height:96px"></div><div class="skel" style="height:320px"></div>`;
     try { await views[v].run(el, params); if (my !== token) return; }
     catch (e) { if (my === token) el.innerHTML = `<div class="note note-bad"><span><b>This page didn't load.</b> ${esc(e.message || "")} <button class="link" type="button" onclick="location.reload()">Reload</button></span></div>`; }
@@ -81,7 +81,7 @@
     const NOT = { student: ["This is a student account. Students use", "/portal", "the student portal"], parent: ["This is a parent account. Parents use", "/parent", "the parent page"] }[me.role];
     if (NOT || me.status !== "active") {
       $("#login").hidden = false; $("#shell").hidden = true;
-      $("#lErr").innerHTML = NOT ? `${NOT[0]} <a class="link" href="${esc(N.C.STUDENT_SITE)}${NOT[1]}">${NOT[2]}</a>.` : "This account is paused. Contact Nexlyr.";
+      $("#lErr").innerHTML = NOT ? `${NOT[0]} <a class="link" href="${esc(N.C.STUDENT_SITE)}${NOT[1]}">${NOT[2]}</a>.` : "This account is paused. Contact YourExaminer.";
       $("#lErr").hidden = false; if (live) await db.auth.signOut(); return;
     }
     N.me = me;

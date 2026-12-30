@@ -6,7 +6,7 @@
   async function overview(el) {
     const o = live ? must(await db.rpc("teacher_overview")) : { name: "Sample Physics Teacher", slug: "sample-physics", class_code: "PHY7Q2", rate: 500, checks_per_student: 20, billing_status: "active", students: 2, this_month_bill: 1000, checks_this_month: 23, avg_percent: 64, notes: 2, lectures: 3, unpaid: 1000 };
     const link = `${N.C.STUDENT_SITE}/join?class=${o.class_code}`;
-    const msg = `Join my class on Nexlyr for Students to get your answers marked like a Cambridge examiner.\n\n1. Open ${link}\n2. Create your free account (class code ${o.class_code} is filled in)\n\nYou get 20 AI checks a month, my notes and my recorded lectures.`;
+    const msg = `Join my class on YourExaminer to get your answers marked like a Cambridge examiner.\n\n1. Open ${link}\n2. Create your free account (class code ${o.class_code} is filled in)\n\nYou get 20 AI checks a month, my notes and my recorded lectures.`;
     el.innerHTML = `
       ${o.billing_status !== "active" ? `<div class="note note-bad"><span><b>Your class is paused</b> until the unpaid invoice is settled. Students can't use Academy checks meanwhile. <a class="link" href="#billing">Pay now</a></span></div>` : ""}
       <div id="tHome"></div>`;
@@ -71,7 +71,7 @@
           const r = await fetch("/fn/payment", { method: "POST", headers: { apikey: N.C.SUPABASE_KEY, Authorization: "Bearer " + s.session.access_token }, body: fd }).then((x) => x.json()).catch(() => ({ ok: false }));
           if (!r.ok) throw new Error(r.reason === "already_pending" ? "A slip for this invoice is already under review." : "Couldn't send it. Try again.");
         } else pays.push({ invoice_id: i.id, status: "pending" });
-        toast("Slip sent. Nexlyr will confirm it soon."); billing(el);
+        toast("Slip sent. YourExaminer will confirm it soon."); billing(el);
       });
     };
   }

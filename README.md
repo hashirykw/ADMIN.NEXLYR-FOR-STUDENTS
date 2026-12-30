@@ -1,8 +1,8 @@
-# Nexlyr for Students · Admin, teacher panel and backend
+# YourExaminer · Admin, teacher panel and backend
 
 Two things live in this repo:
 
-1. **The panel** (`index.html` + `assets/`) for `admin-students.nexlyr.solutions`. Admins and teachers sign in to the same page; each sees their own menu.
+1. **The panel** (`index.html` + `assets/`) for `admin.yourexaminer.com`. Admins and teachers sign in to the same page; each sees their own menu.
 2. **The whole backend** (`supabase/`): database tables, security rules, storage buckets and the four server functions. The student site (`NEXLYR-FOR-STUDENTS`) talks to the same Supabase project.
 
 Static files, no build step. With no Supabase keys in `assets/js/config.js` the panel runs in **preview mode** with sample data. On the sign-in page, pick Admin or Teacher to look around.
@@ -42,7 +42,7 @@ Rough AI cost per check, using a Sonnet-class model at about 3k tokens in and 1.
    `supabase/migrations/20261120000001_core.sql` → `…02_security.sql` → `…03_seed.sql` → `…04_grants.sql`
    Or, with the Supabase CLI linked to the project, run `supabase db push`.
 3. **Auth settings** (Authentication → URL configuration):
-   Site URL `https://students.nexlyr.solutions`. Add the redirect URL `https://students.nexlyr.solutions/portal`.
+   Site URL `https://yourexaminer.com`. Add the redirect URL `https://yourexaminer.com/portal`.
 4. **Deploy the functions** (CLI, from this repo):
    ```
    supabase functions deploy register payment admin ai-check
@@ -51,7 +51,7 @@ Rough AI cost per check, using a Sonnet-class model at about 3k tokens in and 1.
 5. **Secrets**:
    ```
    supabase secrets set ANTHROPIC_API_KEY=sk-ant-…            # leave out until you're ready: checks return labelled preview reports
-   supabase secrets set ALLOWED_ORIGINS=https://students.nexlyr.solutions,https://admin-students.nexlyr.solutions
+   supabase secrets set ALLOWED_ORIGINS=https://yourexaminer.com,https://admin.yourexaminer.com
    supabase secrets set IP_SALT=<any long random text>
    ```
 6. **Keys in both sites**: paste the URL and publishable key into `assets/js/config.js` here and in `NEXLYR-FOR-STUDENTS`.
@@ -61,7 +61,7 @@ Rough AI cost per check, using a Sonnet-class model at about 3k tokens in and 1.
    ```
    After that, add other admins from **Settings → Admins**.
 8. **Payment accounts**: Settings → Payment accounts. Until you add them, students see "Account details coming soon" and a WhatsApp button.
-9. **Vercel**: one project per repo. `NEXLYR-FOR-STUDENTS` → `students.nexlyr.solutions`, this repo → `admin-students.nexlyr.solutions`.
+9. **Vercel**: one project per repo. `NEXLYR-FOR-STUDENTS` → `yourexaminer.com`, this repo → `admin.yourexaminer.com`.
 
 ---
 

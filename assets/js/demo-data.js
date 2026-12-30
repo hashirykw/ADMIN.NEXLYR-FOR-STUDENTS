@@ -633,7 +633,7 @@ window.NX_DEMO = {
    "slug": "sample-physics",
    "name": "Sample Physics Teacher",
    "title": "O & A Level Physics",
-   "bio": "Placeholder profile shown in preview mode. Real teachers appear here once Nexlyr adds them.",
+   "bio": "Placeholder profile shown in preview mode. Real teachers appear here once YourExaminer adds them.",
    "subjects": [
     "5054",
     "9702"

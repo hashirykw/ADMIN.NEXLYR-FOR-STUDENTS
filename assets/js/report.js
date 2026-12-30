@@ -80,7 +80,7 @@
       <section class="sheet-sec"><h4>How to improve</h4>${r.improve && r.improve.length ? `<ol>${r.improve.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : '<p class="annot-empty">Nothing to add.</p>'}</section>
       ${r.model_answer ? `<section class="sheet-sec"><h4>Model answer</h4><div class="model-box">${esc(r.model_answer)}</div></section>` : ""}
       ${r.flags && r.flags.length && !r.demo ? `<section class="sheet-sec"><h4>For your teacher</h4><div class="flags">${r.flags.map((f) => `<span>${esc(f)}</span>`).join("")}</div></section>` : ""}
-      <footer class="sheet-foot"><span>Marked by Nexlyr AI examiner${c.model && c.model !== "sample" ? " · " + esc(c.model) : ""}</span><span>AI marks are a guide. Teachers can review any mark.</span></footer>
+      <footer class="sheet-foot"><span>Marked by YourExaminer AI examiner${c.model && c.model !== "sample" ? " · " + esc(c.model) : ""}</span><span>AI marks are a guide. Teachers can review any mark.</span></footer>
     </article>`;
   }
   window.NX_REPORT = { render, annotate };

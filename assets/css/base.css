@@ -246,8 +246,8 @@ p { margin: 0; text-wrap: pretty; }
 .plan li { position: relative; padding-left: 22px; }
 .plan li::before { content: ""; position: absolute; left: 2px; top: 0.55em; width: 10px; height: 6px; border-left: 2px solid var(--color-accent); border-bottom: 2px solid var(--color-accent); transform: rotate(-45deg); }
 .plan .btn { width: 100%; }
-.plan-hi { border-color: oklch(75.7% 0.143 225 / 0.55); box-shadow: 0 0 0 1px oklch(75.7% 0.143 225 / 0.25), var(--shadow-lift); }
-.plan-teacher { background: linear-gradient(160deg, oklch(30% 0.09 249 / 0.6), var(--color-paper-2) 70%); }
+.plan-hi { border-color: oklch(62.5% 0.222 28 / 0.55); box-shadow: 0 0 0 1px oklch(62.5% 0.222 28 / 0.25), var(--shadow-lift); }
+.plan-teacher { background: linear-gradient(160deg, oklch(30% 0.1 28 / 0.6), var(--color-paper-2) 70%); }
 
 /* ───────── note row ───────── */
 .note-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-md); background: var(--color-paper-2); border: var(--rule); text-decoration: none; color: inherit; transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); cursor: pointer; width: 100%; text-align: left; font: inherit; }

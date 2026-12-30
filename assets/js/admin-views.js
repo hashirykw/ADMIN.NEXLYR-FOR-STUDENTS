@@ -33,7 +33,7 @@
           let url = null; if (live && p.slip_path) { const { data } = await db.storage.from("slips").createSignedUrl(p.slip_path, 600); url = data && data.signedUrl; }
           const body = modal(`${p.who} · ${rs(p.amount_pkr)}`, `${p.method || ""}${p.reference ? " · Ref " + p.reference : ""} · ${date(p.created_at)}`,
             (url ? (/\.pdf$/i.test(p.slip_path) ? `<iframe class="slip-frame" src="${esc(url)}" title="Slip"></iframe>` : `<img class="slip-img" src="${esc(url)}" alt="Payment slip">`) : `<div class="empty">${live ? "No slip file: they typed a transaction ID instead." : "Preview: the uploaded slip shows here."}</div>`) +
-            (p.status === "pending" ? `<div class="row" style="margin-top:16px"><button class="btn btn-primary" data-ok="${p.id}">Approve</button><button class="btn btn-ghost" data-no="${p.id}">Reject</button>${p.phone ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="${esc(wa(p.phone, "Hi " + p.who + ", about your Nexlyr payment slip: "))}">WhatsApp</a>` : ""}</div>` : ""), { wide: true });
+            (p.status === "pending" ? `<div class="row" style="margin-top:16px"><button class="btn btn-primary" data-ok="${p.id}">Approve</button><button class="btn btn-ghost" data-no="${p.id}">Reject</button>${p.phone ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="${esc(wa(p.phone, "Hi " + p.who + ", about your YourExaminer payment slip: "))}">WhatsApp</a>` : ""}</div>` : ""), { wide: true });
           body.onclick = (ev) => { if (ev.target.dataset.ok || ev.target.dataset.no) { close(); $("#payT").onclick(ev); } };
           return;
         }
@@ -75,7 +75,7 @@
   function manageStudent(s, reload) {
     const body = modal(s.name, `${s.code} · ${s.email} · ${s.phone || "no phone"}`, `
       <div class="stack">
-        <div class="row"><a class="btn btn-line btn-sm" target="_blank" rel="noopener" href="${esc(wa(s.phone, "Hi " + s.name + ", this is Nexlyr for Students. "))}">WhatsApp</a><a class="btn btn-line btn-sm" href="#checks?student=${esc(s.id)}">Their checks</a></div>
+        <div class="row"><a class="btn btn-line btn-sm" target="_blank" rel="noopener" href="${esc(wa(s.phone, "Hi " + s.name + ", this is YourExaminer. "))}">WhatsApp</a><a class="btn btn-line btn-sm" href="#checks?student=${esc(s.id)}">Their checks</a></div>
         <hr class="divider">
         <h3>Give a plan by hand</h3>
         <form class="form" id="gp"><div class="grid-2"><div class="field"><label for="gpPlan">Plan</label><select class="select" id="gpPlan" name="plan"><option value="student">Student</option><option value="pro">Pro</option></select></div><div class="field"><label for="gpDays">Days</label><input class="input" id="gpDays" name="days" type="number" value="30" min="1" max="400"></div></div><button class="btn btn-primary btn-sm" type="submit">Add plan</button></form>
@@ -86,7 +86,7 @@
     body.querySelector("#gp").addEventListener("submit", async (e) => { e.preventDefault(); const b = e.target.querySelector("button"); btn(b, "loading"); try { await fn("grant_plan", { user_id: s.id, plan_id: e.target.plan.value, days: +e.target.days.value }); btn(b, "success", 1500); reload(); } catch (er) { btn(b, "error", 1500); toast(er.message); } });
     const act = (id, name, said) => { const b = body.querySelector(id); if (b) b.onclick = async () => { btn(b, "loading"); try { if (live) must(await db.rpc(name, { p_student: s.id })); btn(b, "success", 1500); toast(said); reload(); } catch (er) { btn(b, "error", 1500); toast(er.message); } }; };
     act("#cfmE", "admin_confirm_email", "Email confirmed. They can use their checks."); act("#frd", "admin_free_device", "Device freed. A brother or sister can now sign up on it.");
-    body.querySelector("#rp").addEventListener("click", async (e) => { btn(e.target, "loading"); try { const r = await fn("reset_password", { user_id: s.id }); btn(e.target, null); body.querySelector("#out").innerHTML = credBox({ Email: s.email, "New password": r.password }, s.phone, `Your Nexlyr for Students password was reset.\nEmail: ${s.email}\nPassword: ${r.password}\nSign in: ${N.C.STUDENT_SITE}/portal`); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } });
+    body.querySelector("#rp").addEventListener("click", async (e) => { btn(e.target, "loading"); try { const r = await fn("reset_password", { user_id: s.id }); btn(e.target, null); body.querySelector("#out").innerHTML = credBox({ Email: s.email, "New password": r.password }, s.phone, `Your YourExaminer password was reset.\nEmail: ${s.email}\nPassword: ${r.password}\nSign in: ${N.C.STUDENT_SITE}/portal`); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } });
     body.querySelector("#sus").addEventListener("click", async (e) => { const st = s.status === "active" ? "suspended" : "active"; btn(e.target, "loading"); try { await fn("set_status", { user_id: s.id, status: st }); s.status = st; close(); toast(st === "suspended" ? "Account suspended." : "Account active again."); reload(); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } });
   }
   function credBox(pairs, phone, message) {
@@ -145,7 +145,7 @@
     load();
   }
   function showTeacherCred(name, phone, r) {
-    const msg = `Welcome to Nexlyr for Students, ${name}.\n\nTeacher panel: ${location.origin}\nEmail: ${r.email}\nPassword: ${r.password}\n\nYour class code: ${r.class_code}\nStudents join at ${N.C.STUDENT_SITE}/join?class=${r.class_code}\nYour public page: ${N.C.STUDENT_SITE}/teachers?t=${r.slug}`;
+    const msg = `Welcome to YourExaminer, ${name}.\n\nTeacher panel: ${location.origin}\nEmail: ${r.email}\nPassword: ${r.password}\n\nYour class code: ${r.class_code}\nStudents join at ${N.C.STUDENT_SITE}/join?class=${r.class_code}\nYour public page: ${N.C.STUDENT_SITE}/teachers?t=${r.slug}`;
     modal(`${name} is set up`, "Send these details now.", `<div class="cred"><div><span>Login email</span><b>${esc(r.email)}</b></div><div><span>Password</span><b>${esc(r.password)}</b></div><div><span>Teacher ID</span><b>${esc(r.code)}</b></div><div><span>Class code</span><b>${esc(r.class_code)}</b></div><div><span>Public page</span><b>/teachers?t=${esc(r.slug)}</b></div></div>` + credBox({}, phone, msg).replace('<div class="cred" style="margin-top:16px"></div>', ""));
   }
   function editTeacher(t, reload) {
@@ -160,7 +160,7 @@
       if (live) must(await db.from("teachers").update(row).eq("id", t.id)); else Object.assign(t, { rate: row.rate_per_student, checks_per_student: row.checks_per_student, billing_status: row.billing_status, verified: row.verified, is_public: row.is_public });
       toast("Teacher saved."); reload();
     });
-    $("#trp").onclick = async (e) => { btn(e.target, "loading"); try { const r = await fn("reset_password", { user_id: t.id }); btn(e.target, null); $("#tout").innerHTML = credBox({ Email: t.email, "New password": r.password }, t.phone, `Your Nexlyr teacher panel password was reset.\nEmail: ${t.email}\nPassword: ${r.password}\n${location.origin}`); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } };
+    $("#trp").onclick = async (e) => { btn(e.target, "loading"); try { const r = await fn("reset_password", { user_id: t.id }); btn(e.target, null); $("#tout").innerHTML = credBox({ Email: t.email, "New password": r.password }, t.phone, `Your YourExaminer teacher panel password was reset.\nEmail: ${t.email}\nPassword: ${r.password}\n${location.origin}`); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } };
     $("#tsus").onclick = async (e) => { btn(e.target, "loading"); try { await fn("set_status", { user_id: t.id, status: t.status === "active" ? "suspended" : "active" }); close(); toast("Done."); reload(); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } };
   }
 
@@ -234,14 +234,14 @@
   // ───────── notes & lectures (admin and teacher share these) ─────────
   async function notesView(el, opts = {}) {
     const mine = opts.teacher;
-    el.innerHTML = `<div class="bar"><p class="muted">${mine ? "Your notes appear on your public page and in the notes library." : "All notes on the platform. Upload Nexlyr's own, or on behalf of a teacher."}</p><button class="btn btn-primary btn-sm" id="nn">Upload a note</button></div><div id="nT"></div>`;
+    el.innerHTML = `<div class="bar"><p class="muted">${mine ? "Your notes appear on your public page and in the notes library." : "All notes on the platform. Upload YourExaminer's own, or on behalf of a teacher."}</p><button class="btn btn-primary btn-sm" id="nn">Upload a note</button></div><div id="nT"></div>`;
     const subs = await subjects();
     async function load() {
       let rows = live ? must(await (mine ? db.from("notes").select("*").eq("teacher_id", N.me.id) : db.from("notes").select("*, teachers(display_name)")).order("created_at", { ascending: false })) : P.notes.filter((n) => !mine || n.teacher_id === "t-0001");
-      rows = rows.map((n) => ({ ...n, teacher: n.teachers ? n.teachers.display_name : n.teacher || "Nexlyr" }));
+      rows = rows.map((n) => ({ ...n, teacher: n.teachers ? n.teachers.display_name : n.teacher || "YourExaminer" }));
       $("#nT").innerHTML = table([
         { h: "Note", v: (n) => `<div class="cell-main"><b>${esc(n.title)}</b><small>${esc(subName(n.subject_id))}${n.topic ? " · " + esc(n.topic) : ""}</small></div>` },
-        ...(mine ? [] : [{ h: "Teacher", v: (n) => esc(n.teacher_id ? n.teacher : "Nexlyr") }]),
+        ...(mine ? [] : [{ h: "Teacher", v: (n) => esc(n.teacher_id ? n.teacher : "YourExaminer") }]),
         { h: "Who can read", v: (n) => n.visibility === "members" ? pill("pending", "Members") : pill("active", "Everyone") },
         { h: "Views", v: (n) => `<span class="num">${n.views || 0}</span>` }, { h: "Added", v: (n) => esc(short(n.created_at)) },
         { h: "", cls: "acts-cell", v: (n) => `<div class="acts"><button class="btn btn-line btn-sm" data-pub="${n.id}">${n.published ? "Hide" : "Publish"}</button><button class="btn btn-ghost btn-sm" data-del="${n.id}">Delete</button></div>` }
@@ -290,7 +290,7 @@
       let rows = live ? must(await (mine ? db.from("lectures").select("*").eq("teacher_id", N.me.id) : db.from("lectures").select("*, teachers(display_name)")).order("created_at", { ascending: false })) : P.lectures.filter((l) => !mine || l.teacher_id === "t-0001");
       $("#lT").innerHTML = table([
         { h: "Lecture", v: (l) => `<div class="cell-main"><b>${esc(l.title)}</b><small>${esc(subName(l.subject_id))}${l.topic ? " · " + esc(l.topic) : ""}</small></div>` },
-        ...(mine ? [] : [{ h: "Teacher", v: (l) => esc(l.teachers ? l.teachers.display_name : l.teacher_id ? "Sample Physics Teacher" : "Nexlyr") }]),
+        ...(mine ? [] : [{ h: "Teacher", v: (l) => esc(l.teachers ? l.teachers.display_name : l.teacher_id ? "Sample Physics Teacher" : "YourExaminer") }]),
         { h: "Who can watch", v: (l) => l.audience === "class" ? "Teacher's class" : "Paid plans + class" }, { h: "Length", v: (l) => l.duration_min ? `<span class="num">${l.duration_min} min</span>` : "—" },
         { h: "", cls: "acts-cell", v: (l) => `<div class="acts">${l.published ? "" : pill("paused", "Hidden")}<button class="btn btn-line btn-sm" data-pub="${l.id}">${l.published ? "Hide" : "Publish"}</button><button class="btn btn-ghost btn-sm" data-del="${l.id}">Delete</button></div>` }
       ], rows, mine ? "No lectures yet." : "No lectures yet.");
@@ -445,7 +445,7 @@
   async function leads(el) {
     let show = "new"; const S = [["new", "New"], ["contacted", "Contacted"], ["joined", "Joined"], ["closed", "Closed"]];
     const sample = P.leads = P.leads || [{ id: 1, who: "parent", name: "Sample Parent", phone: "+92 300 1112223", detail: "Physics and Maths, O Level", page: "/for-parents", status: "new", created_at: new Date(Date.now() - 36e5).toISOString() }, { id: 2, who: "teacher", name: "Sample Teacher", phone: "+92 321 4445556", detail: "Chemistry 5070", page: "/", status: "new", created_at: new Date(Date.now() - 9e6).toISOString() }, { id: 3, who: "student", name: "Sample Student", phone: "+92 333 7778889", detail: "", page: "/demo", status: "contacted", created_at: new Date(Date.now() - 9e7).toISOString() }];
-    const say = { student: (n) => `Hi ${n}, this is Hashir from Nexlyr. Thanks for trying the demo. Which subjects are you sitting this session? I'll set up your free account with you.`, parent: (n) => `Hello ${n}, this is Hashir from Nexlyr. Thank you for trying the parent view. Which subjects does your child take? I'll help you both get started.`, teacher: (n) => `Hello ${n}, this is Hashir from Nexlyr. Thank you for trying the teacher panel. How many students do you teach, and in which subject? I can walk you through your own page.` };
+    const say = { student: (n) => `Hi ${n}, this is Hashir from YourExaminer. Thanks for trying the demo. Which subjects are you sitting this session? I'll set up your free account with you.`, parent: (n) => `Hello ${n}, this is Hashir from YourExaminer. Thank you for trying the parent view. Which subjects does your child take? I'll help you both get started.`, teacher: (n) => `Hello ${n}, this is Hashir from YourExaminer. Thank you for trying the teacher panel. How many students do you teach, and in which subject? I can walk you through your own page.` };
     el.innerHTML = `<div class="bar"><div class="seg" role="tablist">${S.map(([v, l], i) => `<label><input type="radio" name="ls" value="${v}" ${i ? "" : "checked"}><span>${l}</span></label>`).join("")}</div><button class="btn btn-line btn-sm" type="button" id="ldCsv">Download as CSV</button></div><div id="ldT"></div>`;
     let rows = [];
     async function load() {
@@ -459,7 +459,7 @@
     const move = async (id, st) => { if (live) must(await db.from("leads").update({ status: st }).eq("id", id).select("id")); else sample.find((r) => r.id === id).status = st; load(); };
     el.onchange = (e) => { if (e.target.name === "ls") { show = e.target.value; load(); } };
     el.onclick = (e) => { const d = e.target.dataset; if (d.st) move(+d.id, d.st).catch((x) => toast(x.message)); else if (d.wa && show === "new") setTimeout(() => move(+d.wa, "contacted").catch(() => {}), 400);
-      if (e.target.id === "ldCsv") { const q = (v) => `"${String(v == null ? "" : v).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([["When,Who,Name,Phone,Said,Page"].concat(rows.map((r) => [r.created_at, r.who, r.name, r.phone, r.detail, r.page].map(q).join(","))).join("\n")], { type: "text/csv" })); a.download = "nexlyr-leads.csv"; a.click(); } };
+      if (e.target.id === "ldCsv") { const q = (v) => `"${String(v == null ? "" : v).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([["When,Who,Name,Phone,Said,Page"].concat(rows.map((r) => [r.created_at, r.who, r.name, r.phone, r.detail, r.page].map(q).join(","))).join("\n")], { type: "text/csv" })); a.download = "yourexaminer-leads.csv"; a.click(); } };
     await load();
   }
 
