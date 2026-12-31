@@ -121,7 +121,7 @@
         const ap = +e.target.dataset.ap, rj = +e.target.dataset.rj; const a = apps.find((x) => x.id === (ap || rj)); if (!a) return;
         if (rj) { btn(e.target, "loading"); await fn("reject_teacher", { application_id: rj }); toast("Application rejected."); load(); N.refreshCounts(); return; }
         modal(`Approve ${a.full_name}`, "Creates their teacher login, class code and public page.", formHtml([
-          { name: "rate", label: "Rs per student, per month", type: "number", value: 500, min: 0 }, { name: "checks", label: "AI checks per student, per month", type: "number", value: 20, min: 0, max: 500 }], "Approve and create login"));
+          { name: "rate", label: "Rs per student, per month", type: "number", value: 500, min: 0 }, { name: "checks", label: "Papers per student, per month", type: "number", value: 20, min: 0, max: 500 }], "Approve and create login"));
         onForm(async (d) => {
           const r = await fn("approve_teacher", { application_id: a.id, rate: +d.rate, checks: +d.checks });
           showTeacherCred(a.full_name, a.phone, r); load(); N.refreshCounts(); return false;
@@ -193,36 +193,59 @@
 
   // ───────── checks ─────────
   async function checks(el, params) {
-    el.innerHTML = `<div class="bar"><div class="filters-row"><select class="select" id="cs"><option value="">All checks</option><option value="class">Teacher classes</option><option value="plan">Paid plans</option><option value="free">Free plan</option><option value="failed">Failed</option></select></div><span class="muted" id="cc"></span></div><div id="cT"></div>`;
+    el.innerHTML = `<div class="bar"><div class="filters-row"><select class="select" id="cs"><option value="wait">To mark</option><option value="">All papers</option><option value="class">Teacher classes</option><option value="plan">Paid plans</option><option value="free">Free plan</option><option value="failed">Failed</option></select></div><span class="muted" id="cc"></span></div><div id="cT"></div>`;
     async function load() {
       const f = $("#cs").value;
       let rows;
       if (live) {
-        let q = db.from("checks").select("id, created_at, subject_id, question_label, max_marks, marks_awarded, status, model, cost_pkr, source, is_demo, student:profiles!checks_student_id_fkey(full_name, code)").order("created_at", { ascending: false }).limit(200);
+        let q = db.from("checks").select("id, created_at, subject_id, question_label, max_marks, marks_awarded, status, model, cost_pkr, source, is_demo, depth, units, student:profiles!checks_student_id_fkey(full_name, code)").order("created_at", { ascending: false }).limit(200);
         if (params.student) q = q.eq("student_id", params.student);
-        if (f === "failed") q = q.eq("status", "failed"); else if (f) q = q.eq("source", f);
+        if (f === "wait") q = q.in("status", ["received", "marking", "checking"]); else if (f === "failed") q = q.eq("status", "failed"); else if (f) q = q.eq("source", f);
         rows = must(await q).map((c) => ({ ...c, student: c.student && c.student.full_name, code: c.student && c.student.code }));
-      } else rows = P.checks.filter((c) => (!f || c.source === f || (f === "failed" && c.status === "failed")) && (!params.student || c.student_id === params.student));
+      } else rows = P.checks.filter((c) => (!f || (f === "wait" && ["received", "marking", "checking"].includes(c.status)) || c.source === f || (f === "failed" && c.status === "failed")) && (!params.student || c.student_id === params.student));
       await subjects();
       $("#cc").textContent = `${rows.length} shown · ${rs(Math.round(rows.reduce((a, c) => a + (+c.cost_pkr || 0), 0)))} AI cost`;
       $("#cT").innerHTML = table([
         { h: "When", v: (c) => esc(ago(c.created_at)) }, { h: "Student", v: (c) => `<div class="cell-main"><b>${esc(c.student)}</b><small class="mono">${esc(c.code)}</small></div>` },
         { h: "Subject", v: (c) => `${esc(subName(c.subject_id))}<br><small class="muted">${esc(c.question_label || "")}</small>` },
-        { h: "Marks", v: (c) => c.status === "done" ? `<b class="num">${c.marks_awarded} / ${c.max_marks}</b>` : pill(c.status) },
-        { h: "Model · cost", v: (c) => `<small class="mono">${esc((c.model || "").replace("claude-", ""))}</small><br><small class="muted">${c.is_demo ? "preview" : esc(rs(c.cost_pkr))}</small>` },
-        { h: "", cls: "acts-cell", v: (c) => c.status === "done" ? `<button class="btn btn-line btn-sm" data-c="${c.id}">Open</button>` : "" }
-      ], rows, "No checks yet.");
+        { h: "Marks", v: (c) => c.status === "done" ? `<b class="num">${c.marks_awarded} / ${c.max_marks}</b>` : pill(c.status, { received: "To mark", marking: "Marking", checking: "Marking", failed: "Returned" }[c.status]) },
+        { h: "Depth", v: (c) => `${depthName(c.depth)}<br><small class="muted">${c.depth || 40}%${c.units > 1 ? `, counts as ${c.units}` : ""}</small>` },
+        { h: "Model · cost", v: (c) => `<small class="mono">${esc((c.model || "").replace("claude-", ""))}</small><br><small class="muted">${c.is_demo ? "preview" : c.status === "done" && !c.model ? "by hand" : esc(rs(Math.round(c.cost_pkr || 0)))}</small>` },
+        { h: "", cls: "acts-cell", v: (c) => c.status === "done" ? `<button class="btn btn-line btn-sm" data-c="${c.id}">Open</button>` : ["received", "marking", "checking"].includes(c.status) ? `<button class="btn btn-primary btn-sm" data-m="${c.id}">Mark it</button>` : "" }
+      ], rows, f === "wait" ? "Nothing to mark right now." : "No papers yet.");
     }
     $("#cs").addEventListener("change", load);
-    $("#cT").addEventListener("click", (e) => { if (e.target.dataset.c) openCheck(e.target.dataset.c); });
+    $("#cT").addEventListener("click", (e) => { if (e.target.dataset.c) openCheck(e.target.dataset.c); if (e.target.dataset.m) markPaper(e.target.dataset.m, load); });
+    if (params.student) $("#cs").value = "";
     load();
+  }
+  const depthName = (d) => ((d || 40) <= 40 ? "Quick" : d <= 70 ? "Balanced" : "Deep");
+  // a paper waiting to be marked by hand: the pages, the question, the scheme, and one form
+  async function markPaper(id, after) {
+    const c = live ? must(await db.from("checks").select("*, student:profiles!checks_student_id_fkey(full_name, code)").eq("id", id).single()) : P.checks.find((x) => x.id === id);
+    await subjects();
+    const pages = async (L) => { if (!live || !L || !L.length) return ""; const { data } = await db.storage.from("answers").createSignedUrls(L, 7200);
+      return `<div class="mp-pg">${(data || []).map((d, i) => !d.signedUrl ? "" : /\.pdf$/i.test(L[i]) ? `<a class="btn btn-line btn-sm" target="_blank" rel="noopener" href="${esc(d.signedUrl)}">Open the PDF</a>` : `<a target="_blank" rel="noopener" href="${esc(d.signedUrl)}"><img src="${esc(d.signedUrl)}" alt="Page ${i + 1}" loading="lazy"></a>`).join("")}</div>`; };
+    const [qp, ap] = await Promise.all([pages(c.question_paths), pages(c.answer_paths)]), part = (h, txt, pg) => txt || pg ? `<section class="mp"><h3>${h}</h3>${txt ? `<p>${esc(txt)}</p>` : ""}${pg}</section>` : "";
+    const body = modal("Mark this paper", `${(c.student && c.student.full_name) || c.student || ""}, ${subName(c.subject_id)}${c.question_label ? ", question " + c.question_label : ""}, ${depthName(c.depth)} (${c.depth || 40}%)`,
+      `${part("Question", c.question, qp)}${part("Mark scheme", c.mark_scheme, "")}${part("Answer", c.answer_text, ap)}
+      <form class="form" id="mp"><div class="field"><label for="mpM">Mark, out of ${c.max_marks}</label><input class="input num" id="mpM" name="m" type="number" step="0.5" min="0" max="${c.max_marks}" required><span class="err">Enter a mark from 0 to ${c.max_marks}.</span></div>
+        <div class="field"><label for="mpC">What to tell the student</label><textarea class="textarea" id="mpC" name="c" rows="4" placeholder="What earned marks, and what held the mark back."></textarea></div>
+        <div class="grid-2"><div class="field"><label for="mpX">Points missed, one a line</label><textarea class="textarea" id="mpX" name="x" rows="4"></textarea></div><div class="field"><label for="mpI">How to improve, one a line</label><textarea class="textarea" id="mpI" name="i" rows="4"></textarea></div></div>
+        <div class="row"><button class="btn btn-primary" type="submit">Send the mark</button><button class="btn btn-ghost" type="button" id="mpR">Can't be marked, return it</button></div></form>`, { wide: true });
+    const f = body.querySelector("#mp"), lines = (v) => v.split("\n").map((x) => x.trim()).filter(Boolean), done = (m) => { close(); toast(m); after && after(); };
+    f.addEventListener("submit", async (e) => { e.preventDefault(); const b = e.submitter || f.querySelector("button"), m = f.m.value === "" ? NaN : +f.m.value;
+      if (!(m >= 0 && m <= c.max_marks)) { f.m.closest(".field").classList.add("invalid"); return; }
+      btn(b, "loading"); try { if (live) must(await db.rpc("mark_paper", { p_check: c.id, p_marks: m, p_comment: f.c.value.trim(), p_missed: lines(f.x.value), p_improve: lines(f.i.value) })); else Object.assign(c, { status: "done", marks_awarded: m }); done("Mark sent. The student has been told."); } catch (er) { btn(b, null); toast(er.message); } });
+    body.querySelector("#mpR").onclick = async (e) => { const why = f.c.value.trim() || "We couldn't read this paper. Please send clearer photos.", b = e.currentTarget; btn(b, "loading");
+      try { if (live) must(await db.rpc("return_paper", { p_check: c.id, p_reason: why })); else c.status = "failed"; done("Returned. It doesn't count against their plan."); } catch (er) { btn(b, null); toast(er.message); } };
   }
   async function openCheck(id) {
     const c = live ? must(await db.from("checks").select("*, student:profiles!checks_student_id_fkey(full_name, code)").eq("id", id).single()) : P.checks.find((x) => x.id === id);
     if (live) { const { data: rv } = await db.from("check_reviews").select("marks_awarded, comment").eq("check_id", id).order("created_at", { ascending: false }).limit(1); c.review = rv && rv[0]; }
     await subjects();
     const body = modal("Examiner report", `${(c.student && c.student.full_name) || c.student || ""} · ${subName(c.subject_id)}`,
-      `<form class="form" id="rv" style="margin-bottom:16px"><div class="grid-2"><div class="field"><label for="rvM">Your mark, out of ${c.max_marks}</label><input class="input num" id="rvM" name="m" type="number" step="0.5" min="0" max="${c.max_marks}" value="${c.review ? c.review.marks_awarded : c.marks_awarded}"></div><div class="field"><label for="rvC">Comment for the student</label><input class="input" id="rvC" name="c" value="${esc(c.review ? c.review.comment || "" : "")}"></div></div><button class="btn btn-primary btn-sm" type="submit">Save review</button><p class="hint">Corrections also teach the AI examiner to mark this subject more like you.</p></form><div id="rvSheet"></div>`, { wide: true });
+      `<form class="form" id="rv" style="margin-bottom:16px"><div class="grid-2"><div class="field"><label for="rvM">Your mark, out of ${c.max_marks}</label><input class="input num" id="rvM" name="m" type="number" step="0.5" min="0" max="${c.max_marks}" value="${c.review ? c.review.marks_awarded : c.marks_awarded}"></div><div class="field"><label for="rvC">Comment for the student</label><input class="input" id="rvC" name="c" value="${esc(c.review ? c.review.comment || "" : "")}"></div></div><button class="btn btn-primary btn-sm" type="submit">Save review</button><p class="hint">Corrections also teach the checking model to mark this subject more like you.</p></form><div id="rvSheet"></div>`, { wide: true });
     window.NX_REPORT.render(body.querySelector("#rvSheet"), { ...c, subject: subName(c.subject_id), student_code: c.code || (c.student && c.student.code) });
     body.querySelector("#rv").addEventListener("submit", async (e) => {
       e.preventDefault(); const b = e.target.querySelector("button"), m = +e.target.m.value;
@@ -334,12 +357,12 @@
       modal(`Edit ${p.name}`, p.audience === "teacher" ? "New teachers get this rate and check limit; change existing teachers on their page." : "", formHtml([
         { name: "name", label: "Name", value: p.name, required: true }, { name: "tagline", label: "Tagline", value: p.tagline },
         { name: "price_pkr", label: "Price (Rs)", type: "number", value: p.price_pkr, min: 0 }, { name: "price_note", label: "Price note", value: p.price_note },
-        { name: "checks_per_month", label: "Checks a month", type: "number", value: p.checks_per_month, min: 0 }, { name: "max_marks_per_check", label: "Longest question (marks)", type: "number", value: p.max_marks_per_check || "", hint: "empty = any" },
+        { name: "checks_per_month", label: "Papers a month", type: "number", value: p.checks_per_month, min: 0 }, { name: "deep_per_month", label: "Of those, Balanced or Deep", type: "number", value: p.deep_per_month || 0, min: 0 }, { name: "cap_pkr", label: "Most to spend on one student a month (Rs, private)", type: "number", value: p.cap_pkr || "", hint: "empty = no limit" }, { name: "max_marks_per_check", label: "Longest question (marks)", type: "number", value: p.max_marks_per_check || "", hint: "empty = any" },
         { name: "lectures", label: "Recorded lectures", type: "switch", value: p.lectures }, { name: "photo_answers", label: "Photo answers", type: "switch", value: p.photo_answers },
         { name: "members_notes", label: "Members-only notes", type: "switch", value: p.members_notes }, { name: "active", label: "Shown on the site", type: "switch", value: p.active !== false },
         { name: "features", label: "Feature lines, one per line", type: "textarea", value: (p.features || []).join("\n"), full: true, rows: 6 }], "Save plan"));
       onForm(async (d) => {
-        const row = { name: d.name.trim(), tagline: d.tagline, price_pkr: +d.price_pkr, price_note: d.price_note, checks_per_month: +d.checks_per_month, max_marks_per_check: d.max_marks_per_check ? +d.max_marks_per_check : null,
+        const row = { name: d.name.trim(), tagline: d.tagline, price_pkr: +d.price_pkr, price_note: d.price_note, checks_per_month: +d.checks_per_month, deep_per_month: +d.deep_per_month || 0, cap_pkr: d.cap_pkr ? +d.cap_pkr : null, max_marks_per_check: d.max_marks_per_check ? +d.max_marks_per_check : null,
           lectures: d.lectures, photo_answers: d.photo_answers, members_notes: d.members_notes, active: d.active, features: d.features.split("\n").map((s) => s.trim()).filter(Boolean) };
         if (live) must(await db.from("plans").update(row).eq("id", p.id)); else Object.assign(p, row);
         toast("Plan saved."); plans(el);
@@ -375,26 +398,29 @@
       <div class="kpis"><div class="kpi"><span>AI cost this month</span><b>${esc(rs(Math.round(o.ai_cost_month)))}</b><small>${pct(o.ai_cost_month, s.monthly_budget_pkr)}% of budget</small></div>
         <div class="kpi"><span>Checks this month</span><b>${o.checks_month}</b><small>${o.checks_month ? esc(rs(Math.round(o.ai_cost_month / o.checks_month * 10) / 10)) + " average each" : ""}</small></div></div>
       <section class="panel stack">
-        <label class="switch"><input type="checkbox" id="pause" ${s.ai_paused ? "checked" : ""}> Pause the AI checker for everyone</label>
+        <label class="switch"><input type="checkbox" id="pause" ${s.ai_paused ? "checked" : ""}> Pause paper checking for everyone</label>
+        <label class="switch"><input type="checkbox" id="auto" ${s.marking_on ? "checked" : ""}> Mark papers automatically</label>
+        <p class="hint">Off: every paper waits for you under Papers. Turn it on only after the API key is saved and the setup file has been run.</p>
         <p class="hint">Students see the message below instead of being charged a check. It also pauses itself when the monthly budget is used up.</p>
       </section>
       <section class="panel">${formHtml([
         { name: "pause_message", label: "Pause message students see", type: "textarea", value: s.pause_message, rows: 2, full: true },
         { name: "model_main", label: "Main model (long answers, photos)", value: s.model_main, mono: true }, { name: "model_light", label: "Light model (short typed answers)", value: s.model_light, mono: true },
-        { name: "light_max_marks", label: "Light model up to (marks)", type: "number", value: s.light_max_marks, min: 0, max: 100 }, { name: "monthly_budget_pkr", label: "Monthly AI budget (Rs)", type: "number", value: s.monthly_budget_pkr, min: 0 },
+        { name: "batch_wait_min", label: "Stop waiting for a slow batch after (minutes)", type: "number", value: s.batch_wait_min || 12, min: 3, max: 25 }, { name: "monthly_budget_pkr", label: "Monthly AI budget (Rs)", type: "number", value: s.monthly_budget_pkr, min: 0 },
         { name: "main_in_usd_mtok", label: "Main model input $ / million tokens", type: "number", value: s.main_in_usd_mtok }, { name: "main_out_usd_mtok", label: "Main model output $ / million tokens", type: "number", value: s.main_out_usd_mtok },
         { name: "light_in_usd_mtok", label: "Light model input $ / million tokens", type: "number", value: s.light_in_usd_mtok }, { name: "light_out_usd_mtok", label: "Light model output $ / million tokens", type: "number", value: s.light_out_usd_mtok },
-        { name: "usd_pkr", label: "Rs per US dollar", type: "number", value: s.usd_pkr }], "Save AI settings").replace('id="mForm"', 'id="aiForm"').replace('id="mErr"', 'id="aiErr"')}</section>
-      <div class="note"><span><b>The Anthropic API key</b> is never stored in the database or this panel. Set it once as a Supabase secret: <span class="mono">supabase secrets set ANTHROPIC_API_KEY=sk-ant-…</span>. Until it is set, every check returns a labelled preview report and nothing is charged.</span></div>`;
+        { name: "usd_pkr", label: "Rs per US dollar", type: "number", value: s.usd_pkr }], "Save settings").replace('id="mForm"', 'id="aiForm"').replace('id="mErr"', 'id="aiErr"')}</section>
+      <div class="note"><span><b>The Anthropic API key</b> is never stored in the database or this panel. Set it once as a Supabase secret: <span class="mono">supabase secrets set ANTHROPIC_API_KEY=sk-ant-…</span>. Until it is set, papers wait for you to mark them by hand.</span></div>`;
+    $("#auto").addEventListener("change", async (e) => { const on = e.target.checked; if (live) { const { error } = await db.from("settings").update({ marking_on: on, updated_at: new Date().toISOString() }).eq("id", 1); if (error) { e.target.checked = !on; toast(error.message); return; } } s.marking_on = on; toast(on ? "Papers are now marked automatically." : "Papers now wait for you."); });
     $("#pause").addEventListener("change", async (e) => {
       const on = e.target.checked;
       if (live) { const { error } = await db.from("settings").update({ ai_paused: on, updated_at: new Date().toISOString() }).eq("id", 1); if (error) { e.target.checked = !on; toast(error.message); return; } } else P.settings.ai_paused = on;
-      toast(on ? "AI checker paused for everyone." : "AI checker is on again.", on ? { label: "Undo", run: () => { e.target.checked = false; e.target.dispatchEvent(new Event("change")); } } : null);
+      toast(on ? "Paper checking paused for everyone." : "Paper checking is on again.", on ? { label: "Undo", run: () => { e.target.checked = false; e.target.dispatchEvent(new Event("change")); } } : null);
     });
     $("#aiForm").addEventListener("submit", async (e) => {
       e.preventDefault(); const b = e.target.querySelector("[type=submit]"); btn(b, "loading");
       const d = {}; new FormData(e.target).forEach((v, k) => (d[k] = v));
-      const row = { pause_message: d.pause_message, model_main: d.model_main.trim(), model_light: d.model_light.trim(), light_max_marks: +d.light_max_marks, monthly_budget_pkr: +d.monthly_budget_pkr,
+      const row = { pause_message: d.pause_message, model_main: d.model_main.trim(), model_light: d.model_light.trim(), batch_wait_min: +d.batch_wait_min, monthly_budget_pkr: +d.monthly_budget_pkr,
         main_in_usd_mtok: +d.main_in_usd_mtok, main_out_usd_mtok: +d.main_out_usd_mtok, light_in_usd_mtok: +d.light_in_usd_mtok, light_out_usd_mtok: +d.light_out_usd_mtok, usd_pkr: +d.usd_pkr, updated_at: new Date().toISOString() };
       try { if (live) must(await db.from("settings").update(row).eq("id", 1)); else Object.assign(P.settings, row); btn(b, "success", 1500); } catch (er) { btn(b, "error", 1500); toast(er.message); }
     });
@@ -477,12 +503,12 @@
     students: { title: "Students", run: students },
     teachers: { title: "Teachers", run: teachers, count: "pending_teachers" },
     billing: { title: "Teacher billing", run: billing },
-    checks: { title: "AI checks", run: checks },
+    checks: { title: "Papers", run: checks },
     notes: { title: "Notes", run: (el) => notesView(el) },
     lectures: { title: "Lectures", run: (el) => lecturesView(el) },
     plans: { title: "Plans", run: plans },
     subjects: { title: "Subjects", run: subjectsView },
-    ai: { title: "AI settings", run: ai },
+    ai: { title: "Marking settings", run: ai },
     settings: { title: "Settings", run: settings }
   };
   N.adminGroups = [["Today", ["overview", "visitors", "leads", "payments", "growth"]], ["People", ["students", "teachers", "billing"]], ["Learning", ["checks", "notes", "lectures"]], ["Setup", ["plans", "subjects", "ai", "settings"]]];

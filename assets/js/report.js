@@ -50,19 +50,19 @@
         <div class="sheet-mast"><span class="sheet-kind">Examiner Report</span>
           <span class="sheet-meta">${esc(c.student_code || "")}${c.student_code ? " · " : ""}${esc(date(c.created_at))}${c.id && !c.sample ? " · " + esc(String(c.id).slice(0, 8)) : ""}</span></div>
         <h3 class="sheet-title">${esc(title || "Answer report")}</h3>
-        ${c.question ? `<p class="sheet-q">${esc(c.question)}</p>` : ""}
-        ${r.demo || c.is_demo ? `<span class="sheet-demo">Preview report · AI not connected yet</span>` : c.sample ? `<span class="sheet-demo">Sample report</span>` : ""}
+        ${c.question ? c.question.length > 700 ? `<details class="sheet-ql"><summary>${esc(c.question.slice(0, 140).trim())}… <b>Read the whole question</b></summary><p class="sheet-q">${esc(c.question)}</p></details>` : `<p class="sheet-q">${esc(c.question)}</p>` : ""}
+        ${r.demo || c.is_demo ? `<span class="sheet-demo">Preview report</span>` : c.sample ? `<span class="sheet-demo">Sample report</span>` : ""}
       </header>
       <div class="sheet-score">
         <div class="score" aria-label="${esc(got)} out of ${esc(max)} marks"><b>${esc(got)}</b><span>/ ${esc(max)}</span></div>
         <div>
           <p class="band">${esc(r.band || "")}</p>
           <div class="meter" role="img" aria-label="${pc} percent"><i style="width:${pc}%"></i></div>
-          <p class="score-sub"><span>${pc}%</span><span class="${r.confidence === "low" ? "conf-low" : ""}">Marking confidence: ${esc(r.confidence || "—")}</span></p>
+          <p class="score-sub"><span>${pc}%</span><span ${r.by === "person" ? "hidden " : ""}class="${r.confidence === "low" ? "conf-low" : ""}">Marking confidence: ${esc(r.confidence || "—")}</span></p>
         </div>
       </div>
       ${c.review ? `<section class="sheet-sec"><div class="review-box"><b>Teacher review: ${esc(c.review.marks_awarded)} / ${esc(max)}</b>${c.review.comment ? `<p>${esc(c.review.comment)}</p>` : ""}</div></section>` : ""}
-      <section class="sheet-sec"><h4>Key messages</h4>${list(r.key_messages)}</section>
+      ${r.key_messages && r.key_messages.length ? `<section class="sheet-sec"><h4>Key messages</h4>${list(r.key_messages)}</section>` : ""}
       <section class="sheet-sec"><h4>General comments</h4><p>${esc(r.general_comment || "")}</p></section>
       ${crit ? `<section class="sheet-sec"><h4>Mark breakdown</h4><div class="crit-wrap"><table class="crit"><thead><tr><th>Part / criterion</th><th>Marks</th><th>Examiner comment</th></tr></thead><tbody>${crit}</tbody></table></div></section>` : ""}
       <section class="sheet-sec"><h4>Your answer, marked</h4>
@@ -73,14 +73,14 @@
         </div>
       </section>
       <section class="sheet-sec sheet-two">
-        <div><h4>Credited</h4>${list(r.credited, "list-ticks")}</div>
+        ${r.by === "person" ? "" : `<div><h4>Credited</h4>${list(r.credited, "list-ticks")}</div>`}
         <div><h4>Needed for more marks</h4>${list(r.missed, "list-miss")}</div>
       </section>
       ${r.basic_errors && r.basic_errors.length ? `<section class="sheet-sec"><h4>Errors to fix <small>(${r.basic_errors.length})</small></h4><ul class="errs">${r.basic_errors.map((x) => { const [a, b] = String(x).split(/\s*(?:->|→)\s*/); return `<li>${b ? `<s>${esc(a)}</s><b>${esc(b)}</b>` : esc(a)}</li>`; }).join("")}</ul></section>` : ""}
       <section class="sheet-sec"><h4>How to improve</h4>${r.improve && r.improve.length ? `<ol>${r.improve.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : '<p class="annot-empty">Nothing to add.</p>'}</section>
       ${r.model_answer ? `<section class="sheet-sec"><h4>Model answer</h4><div class="model-box">${esc(r.model_answer)}</div></section>` : ""}
       ${r.flags && r.flags.length && !r.demo ? `<section class="sheet-sec"><h4>For your teacher</h4><div class="flags">${r.flags.map((f) => `<span>${esc(f)}</span>`).join("")}</div></section>` : ""}
-      <footer class="sheet-foot"><span>Marked by YourExaminer AI examiner${c.model && c.model !== "sample" ? " · " + esc(c.model) : ""}</span><span>AI marks are a guide. Teachers can review any mark.</span></footer>
+      ${window.NX_SHARE && !r.demo && max ? `<div class="sheet-sh"><button class="btn btn-line btn-sm" type="button" data-share='${esc(JSON.stringify({ big: c.review ? c.review.marks_awarded : got, of: max, title: "marks on one answer.", line: "Marked line by line on YourExaminer" }))}'>Share this mark</button></div>` : ""}<footer class="sheet-foot"><span>Checked by YourExaminer${r.by === "person" ? ", marked by hand" : c.sample ? "" : " with Y-Star"}</span><span>Marks are a guide to practise with, not official results. Teachers can review any mark.</span></footer>
     </article>`;
   }
   window.NX_REPORT = { render, annotate };

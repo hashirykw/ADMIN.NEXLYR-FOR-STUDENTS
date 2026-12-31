@@ -6,7 +6,7 @@
   async function overview(el) {
     const o = live ? must(await db.rpc("teacher_overview")) : { name: "Sample Physics Teacher", slug: "sample-physics", class_code: "PHY7Q2", rate: 500, checks_per_student: 20, billing_status: "active", students: 2, this_month_bill: 1000, checks_this_month: 23, avg_percent: 64, notes: 2, lectures: 3, unpaid: 1000 };
     const link = `${N.C.STUDENT_SITE}/join?class=${o.class_code}`;
-    const msg = `Join my class on YourExaminer to get your answers marked like a Cambridge examiner.\n\n1. Open ${link}\n2. Create your free account (class code ${o.class_code} is filled in)\n\nYou get 20 AI checks a month, my notes and my recorded lectures.`;
+    const msg = `Join my class on YourExaminer to get your papers checked in the style of a Cambridge examiner.\n\n1. Open ${link}\n2. Create your free account (class code ${o.class_code} is filled in)\n\nYou get 20 papers checked a month, my notes and my recorded lectures.`;
     el.innerHTML = `
       ${o.billing_status !== "active" ? `<div class="note note-bad"><span><b>Your class is paused</b> until the unpaid invoice is settled. Students can't use Academy checks meanwhile. <a class="link" href="#billing">Pay now</a></span></div>` : ""}
       <div id="tHome"></div>`;
@@ -41,10 +41,10 @@
       rows = must(await q).map((c) => ({ ...c, student: c.student && c.student.full_name, code: c.student && c.student.code }));
     } else rows = P.checks.filter((c) => c.status === "done" && (!params.student || c.student_id === params.student));
     await N.subjectsList();
-    el.innerHTML = `<p class="muted">Every report from your class. Open one to correct the mark; the student sees your review and the AI learns from it.</p>` + table([
+    el.innerHTML = `<p class="muted">Every report from your class. Open one to correct the mark; the student sees your review and the checking model learns from it.</p>` + table([
       { h: "When", v: (c) => esc(ago(c.created_at)) }, { h: "Student", v: (c) => `<div class="cell-main"><b>${esc(c.student)}</b><small class="mono">${esc(c.code)}</small></div>` },
       { h: "Subject", v: (c) => `${esc(subName(c.subject_id))}<br><small class="muted">${esc(c.question_label || "")}</small>` },
-      { h: "AI mark", v: (c) => `<b class="num">${c.marks_awarded} / ${c.max_marks}</b>` }, { h: "", cls: "acts-cell", v: (c) => `<button class="btn btn-line btn-sm" data-c="${c.id}">Open and review</button>` }
+      { h: "First mark", v: (c) => `<b class="num">${c.marks_awarded} / ${c.max_marks}</b>` }, { h: "", cls: "acts-cell", v: (c) => `<button class="btn btn-line btn-sm" data-c="${c.id}">Open and review</button>` }
     ], rows, "No reports yet.");
     el.onclick = (e) => { if (e.target.dataset.c) N.openCheck(e.target.dataset.c); };
   }

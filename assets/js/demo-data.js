@@ -536,98 +536,100 @@ window.NX_DEMO = {
   }
  ],
  "plans": [
-  {
-   "id": "free",
-   "name": "Free",
-   "tagline": "Try the examiner on short answers.",
-   "audience": "student",
-   "price_pkr": 0,
-   "price_note": "forever",
-   "period_days": 30,
-   "checks_per_month": 3,
-   "max_marks_per_check": 10,
-   "lectures": false,
-   "photo_answers": false,
-   "members_notes": false,
-   "features": [
-    "3 AI checks a month",
-    "Questions up to 10 marks",
-    "Typed answers",
-    "Every public note from every teacher",
-    "Examiner-style report"
-   ],
-   "sort": 1
-  },
-  {
-   "id": "student",
-   "name": "Student",
-   "tagline": "For steady weekly practice.",
-   "audience": "student",
-   "price_pkr": 999,
-   "price_note": "per month",
-   "period_days": 30,
-   "checks_per_month": 25,
-   "max_marks_per_check": null,
-   "lectures": true,
-   "photo_answers": true,
-   "members_notes": true,
-   "features": [
-    "25 AI checks a month",
-    "Any question length, including essays",
-    "Photo answers (handwriting)",
-    "Recorded lectures",
-    "Members-only notes",
-    "Report history and progress"
-   ],
-   "sort": 2
-  },
-  {
-   "id": "pro",
-   "name": "Pro",
-   "tagline": "For exam season and full papers.",
-   "audience": "student",
-   "price_pkr": 2499,
-   "price_note": "per month",
-   "period_days": 30,
-   "checks_per_month": 80,
-   "max_marks_per_check": null,
-   "lectures": true,
-   "photo_answers": true,
-   "members_notes": true,
-   "features": [
-    "80 AI checks a month",
-    "Full-paper marking",
-    "Photo answers (handwriting)",
-    "Recorded lectures",
-    "Members-only notes",
-    "Priority checking"
-   ],
-   "sort": 3
-  },
-  {
-   "id": "academy",
-   "name": "Academy",
-   "tagline": "For teachers and academies.",
-   "audience": "teacher",
-   "price_pkr": 500,
-   "price_note": "per student / month",
-   "period_days": 30,
-   "checks_per_month": 20,
-   "max_marks_per_check": null,
-   "lectures": true,
-   "photo_answers": true,
-   "members_notes": true,
-   "features": [
-    "Your students get 20 AI checks each a month",
-    "Your notes published on your public page",
-    "Your recorded lectures, for your class only",
-    "Review and correct any AI mark",
-    "Class dashboard and progress",
-    "One monthly invoice"
-   ],
-   "sort": 4
-  }
- ],
+ {
+  "id": "free",
+  "name": "Free",
+  "tagline": "Try it on a few answers.",
+  "audience": "student",
+  "price_pkr": 0,
+  "price_note": "forever",
+  "period_days": 30,
+  "checks_per_month": 3,
+  "max_marks_per_check": null,
+  "lectures": false,
+  "photo_answers": false,
+  "members_notes": false,
+  "features": [
+   "3 papers checked a month",
+   "Quick marking",
+   "Typed answers",
+   "One-page notes for every subject",
+   "Examiner-style report"
+  ],
+  "sort": 1,
+  "deep_per_month": 0
+ },
+ {
+  "id": "student",
+  "name": "Student",
+  "tagline": "For steady weekly practice.",
+  "audience": "student",
+  "price_pkr": 2500,
+  "price_note": "per month",
+  "period_days": 30,
+  "checks_per_month": 80,
+  "max_marks_per_check": null,
+  "lectures": true,
+  "photo_answers": true,
+  "members_notes": true,
+  "features": [
+   "Up to 80 papers checked a month",
+   "About 6 pages a paper",
+   "25 of them at Balanced or Deep",
+   "Handwriting, photos and PDFs",
+   "Mistake book and progress",
+   "Recorded lectures and members-only notes, as they are added"
+  ],
+  "sort": 2,
+  "deep_per_month": 25
+ },
+ {
+  "id": "pro",
+  "name": "Pro",
+  "tagline": "For exam season and full papers.",
+  "audience": "student",
+  "price_pkr": 5000,
+  "price_note": "per month",
+  "period_days": 30,
+  "checks_per_month": 180,
+  "max_marks_per_check": null,
+  "lectures": true,
+  "photo_answers": true,
+  "members_notes": true,
+  "features": [
+   "Up to 180 papers checked a month",
+   "125% more papers than Student",
+   "60 of them at Balanced or Deep",
+   "Handwriting, photos and PDFs",
+   "Mistake book and progress",
+   "Recorded lectures and members-only notes, as they are added"
+  ],
+  "sort": 3,
+  "deep_per_month": 60
+ },
+ {
+  "id": "academy",
+  "name": "Academy",
+  "tagline": "For teachers and academies.",
+  "audience": "teacher",
+  "price_pkr": 0,
+  "price_note": "contact us",
+  "period_days": 30,
+  "checks_per_month": 20,
+  "max_marks_per_check": null,
+  "lectures": true,
+  "photo_answers": true,
+  "members_notes": true,
+  "features": [
+   "Papers checked for your whole class",
+   "Notes, lectures and set work",
+   "Review and correct any mark",
+   "Class dashboard and progress"
+  ],
+  "sort": 4,
+  "deep_per_month": 10
+ }
+],
  "teachers": [
   {
    "slug": "sample-physics",
