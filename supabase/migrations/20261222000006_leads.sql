@@ -1,4 +1,4 @@
--- Nexlyr for Students · people who asked for a demo or a call. Anyone may add one through ask_for_demo(); only admins read them.
+-- YourExaminer · people who asked for a demo or a call. Anyone may add one through ask_for_demo(); only admins read them.
 create table public.leads (
   id         bigserial primary key,
   who        text not null check (who in ('student', 'parent', 'teacher')),

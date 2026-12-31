@@ -1,4 +1,4 @@
--- Nexlyr for Students · starting data. Every row here can be edited later from the admin panel.
+-- YourExaminer · starting data. Every row here can be edited later from the admin panel.
 
 insert into public.settings (id) values (1) on conflict (id) do nothing;
 

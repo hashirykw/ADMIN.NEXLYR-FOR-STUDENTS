@@ -1,4 +1,4 @@
--- Nexlyr for Students · planner, assignments, live classes, register, test marks, parents, teacher themes, setup fees.
+-- YourExaminer · planner, assignments, live classes, register, test marks, parents, teacher themes, setup fees.
 -- Same rule as 002: people read their own rows; anything that affects somebody else goes through a function that checks the caller.
 
 -- ───────────────────────── owner logins ─────────────────────────

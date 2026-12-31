@@ -1,4 +1,4 @@
--- Nexlyr for Students · Data API access.
+-- YourExaminer · Data API access.
 -- New Supabase projects no longer expose public tables on their own, so every table the two sites
 -- use is granted here by name. Row-level security (002) still decides which rows each person gets.
 

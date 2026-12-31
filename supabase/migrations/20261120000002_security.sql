@@ -1,4 +1,4 @@
--- Nexlyr for Students · roles, row security, storage and every RPC the two sites call.
+-- YourExaminer · roles, row security, storage and every RPC the two sites call.
 -- Rule of thumb: the browser only ever reads. Anything that creates money, logins or AI results
 -- goes through an edge function (service role) or a SECURITY DEFINER function that checks the caller.
 

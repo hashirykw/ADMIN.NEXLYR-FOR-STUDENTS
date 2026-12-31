@@ -1,4 +1,4 @@
--- Nexlyr for Students · core tables
+-- YourExaminer · core tables
 -- Run order: 001_core → 002_security → 003_seed. Safe to read top to bottom; every table says what it holds.
 
 create extension if not exists pgcrypto;
