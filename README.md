@@ -87,7 +87,7 @@ Designed and built by Nexlyr Solutions.
 ## Live backend (22 December 2026)
 
 - Supabase project `nexlyr-for-students` (ref `iwqponrkelgqhhtzykpy`, Paris, moved here on 1 January 2027). All the files in `supabase/migrations` are applied, in order. Accounts made before the move are not in it.
-- Edge functions: `account` (register, payment), `api` (admin, ai-check, verify) and `free` (visitor checker). Deploy one with `supabase functions deploy <name> --no-verify-jwt`.
+- Edge functions: `account` (register, payment), `api` (admin, ai-check, verify), `free` (visitor checker) and `mail-test` (the "Send a test email" button in Settings). Deploy one with `supabase functions deploy <name> --no-verify-jwt`.
 - **First admin login:** Supabase dashboard, Authentication, Users, Add user, with nexlyr.solutions@gmail.com and "Auto confirm user" on. It becomes an admin by itself (see `admin_invites` in 005).
 - **AI marking:** add `ANTHROPIC_API_KEY` under Edge Functions, Secrets. Until then reports are labelled as demos and nothing is counted.
 - Leads from the public demo form land in the panel under Leads.

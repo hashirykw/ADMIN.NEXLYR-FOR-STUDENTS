@@ -99,9 +99,9 @@
   async function fn(action, body) {
     if (!live) { await wait(500); return P_FN(action, body); }
     const { data: s } = await db.auth.getSession();
-    const r = await fetch("/fn/admin", { method: "POST", headers: { apikey: C.SUPABASE_KEY, Authorization: "Bearer " + (s.session && s.session.access_token), "Content-Type": "application/json" }, body: JSON.stringify({ action, ...body }) });
+    const r = await fetch(action === "mail_test" ? "/fn/mail-test" : "/fn/admin", { method: "POST", headers: { apikey: C.SUPABASE_KEY, Authorization: "Bearer " + (s.session && s.session.access_token), "Content-Type": "application/json" }, body: JSON.stringify({ action, ...body }) });
     const out = await r.json().catch(() => ({ ok: false, reason: "server" }));
-    if (!out.ok) throw new Error({ email_taken: "That email already has an account.", admins_only: "Admins only.", code_needed: "Sign in again with your authenticator code.", self: "You can't do that to your own account." }[out.reason] || "That didn't work (" + out.reason + ").");
+    if (!out.ok) throw new Error({ email_taken: "That email already has an account.", admins_only: "Admins only.", code_needed: "Sign in again with your authenticator code.", self: "You can't do that to your own account.", mail_off: "The email password is not saved yet. Save GMAIL_USER and GMAIL_APP_PASSWORD in Supabase, Edge Functions, Secrets.", mail_login: "Google refused the sign-in. Make a new app password for the same Gmail address and save it again.", mail_failed: "Google could not be reached. Try again in a minute.", slow_down: "Too many tests. Try again in an hour." }[out.reason] || "That didn't work (" + out.reason + ").");
     return out;
   }
   function P_FN(action, b) {
@@ -109,6 +109,7 @@
     if (action === "reset_password") return { ok: true, password: "Summit-Vector-5530" };
     if (action === "set_status") { const s = P.students.find((x) => x.id === b.user_id); if (s) s.status = b.status; return { ok: true }; }
     if (action === "grant_plan") return { ok: true };
+    if (action === "mail_test") return { ok: true, to: "you@example.com" };
     return { ok: true };
   }
 

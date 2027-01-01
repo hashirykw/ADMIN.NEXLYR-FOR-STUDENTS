@@ -311,6 +311,7 @@
       <section class="panel stack"><h2>Announcement</h2><p class="muted">Shows under Updates in the student portal and on the parent page.</p>
         <form class="form" id="anF"><div class="grid-2"><div class="field"><label for="anTo">Send to</label><select class="select" id="anTo" name="to"><option value="student">All students</option><option value="parent">All parents</option><option value="all">Everyone</option></select></div><div class="field"><label for="anT">Title</label><input class="input" id="anT" name="t" required maxlength="120"></div></div>
         <div class="field"><label for="anB">Message</label><textarea class="textarea" id="anB" name="b" rows="3" maxlength="600"></textarea></div><button class="btn btn-primary btn-sm" type="submit">Send announcement</button></form></section>
+      <section class="panel stack"><h2>Student emails</h2><p class="muted">Sends you the email new students get when they register.</p><button class="btn btn-line btn-sm" id="mailT" type="button" style="justify-self:start">Send a test email</button></section>
       <section class="panel stack"><h2>Admins</h2><p class="muted">Admins can approve payments, set work and change settings. Only add people you trust.</p><button class="btn btn-line btn-sm" id="addAdmin" type="button" style="justify-self:start">Add an admin</button></section>`;
     const paintA = () => { $("#accts").innerHTML = accts.length ? accts.map(row).join("") : `<p class="hint">No accounts yet. Students see "Account details coming soon" and a WhatsApp button.</p>`; };
     paintA();
@@ -325,6 +326,10 @@
       e.preventDefault(); if (!e.target.t.value.trim()) { e.target.t.closest(".field").classList.add("invalid"); return; }
       const b = e.target.querySelector("button"); btn(b, "loading");
       try { const n = live ? must(await db.rpc("notify", { p_to: e.target.to.value, p_title: e.target.t.value, p_body: e.target.b.value })) : 9; btn(b, "success", 1500); toast(`Sent to ${n} ${n === 1 ? "person" : "people"}.`); e.target.reset(); } catch (er) { btn(b, "error", 1500); toast(er.message); }
+    };
+    $("#mailT").onclick = async (e) => {
+      const b = e.currentTarget; btn(b, "loading");
+      try { const r = await fn("mail_test", {}); btn(b, "success", 1500); toast(`Sent to ${r.to}. Check the inbox, and Spam too.`); } catch (er) { btn(b, "error", 1500); toast(er.message); }
     };
     $("#addAdmin").onclick = () => {
       modal("Add an admin", "They get full access to this panel.", formHtml([{ name: "name", label: "Name", required: true }, { name: "email", label: "Email", type: "email", required: true }], "Create admin login"));

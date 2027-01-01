@@ -38,6 +38,10 @@
   ],
   "rewrites": [
     {
+      "source": "/fn/mail-test",
+      "destination": "https://iwqponrkelgqhhtzykpy.supabase.co/functions/v1/mail-test"
+    },
+    {
       "source": "/fn/:route",
       "destination": "https://iwqponrkelgqhhtzykpy.supabase.co/functions/v1/api/:route"
     }
