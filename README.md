@@ -99,7 +99,7 @@ Designed and built by Nexlyr Solutions.
 
 ## Paper checker (January 2027)
 1. Run `supabase/migrations/20270101000011_paper_checker.sql` in the SQL editor. Papers now land under **Papers** and are marked by hand.
-2. To mark automatically: `supabase functions deploy api --no-verify-jwt`, save `ANTHROPIC_API_KEY` in Edge Functions, Secrets, then run `supabase/setup/when-marking-goes-live.sql`.
+2. To mark automatically: `supabase functions deploy api --no-verify-jwt`, save `ANTHROPIC_API_KEY` in Edge Functions, Secrets, then switch on "Mark papers automatically" in Marking settings. The every-minute job (`supabase/setup/when-marking-goes-live.sql`) is already running and waits for that switch.
 - Depth 1-40 uses the light model straight away. 41-100 uses the main model in a batch. A batch slower than 12 minutes is stopped and marked directly. After 30 minutes or 3 tries the paper goes back uncounted.
 - Private spending limits per student (`plans.cap_pkr`): Rs 600 on Student, Rs 1,400 on Pro. Past it only Quick works. AI cost of failed tries is recorded.
 
