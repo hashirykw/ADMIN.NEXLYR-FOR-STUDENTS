@@ -29,6 +29,8 @@ h3, h4, .plan-name, .note-row h3 { font-family: var(--font-body); font-weight: 7
 @media (hover: hover) { .btn:not([data-state]):hover { color: #07090D; border-color: #07090D; transform: translateY(-2px); } .btn:not([data-state]):hover::before { transform: none; } }
 .btn:active { transform: scale(.97); } .btn-sm { min-height: 44px; font-size: .95rem; } .btn-icon { width: 48px; } .btn-lg { min-height: 56px; font-size: 1.06rem; }
 .btn[data-state="loading"]::after { border-color: var(--color-paper); border-right-color: transparent; }
+/* see-through buttons: the circle takes the text colour, or it cannot be seen on them */
+html .btn:is(.btn-line, .btn-ghost, .alt)[data-state="loading"]::after { border-color: var(--color-ink); border-right-color: transparent; }
 .link { color: inherit; font-weight: 700; background: linear-gradient(var(--cy), var(--cy)) 0 92% / 100% 3px no-repeat; transition: background-size .4s; } .link:hover { text-decoration: none; background-size: 100% 45%; }
 
 /* banners with artwork */
