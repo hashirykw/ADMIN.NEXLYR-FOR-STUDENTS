@@ -92,7 +92,7 @@ Designed and built by Nexlyr Solutions.
 
 ## Live backend (22 December 2026)
 
-- Supabase project `nexlyr-for-students` (ref `pklonzjnwvtkddksfjza`, Mumbai, free plan). Migrations 001 to 006 are applied. On the project they were applied as four steps: core, security, seed_and_grants, classroom_and_leads.
+- Supabase project `nexlyr-for-students` (ref `iwqponrkelgqhhtzykpy`, Paris, moved here on 1 January 2027). All the files in `supabase/migrations` are applied, in order. Accounts made before the move are not in it.
 - One edge function, `api`, with routes /register, /payment, /admin and /ai-check. Deploy: `supabase functions deploy api --no-verify-jwt`.
 - **First admin login:** Supabase dashboard, Authentication, Users, Add user, with nexlyr.solutions@gmail.com and "Auto confirm user" on. It becomes an admin by itself (see `admin_invites` in 005).
 - **AI marking:** add `ANTHROPIC_API_KEY` under Edge Functions, Secrets. Until then reports are labelled as demos and nothing is counted.

@@ -3,7 +3,7 @@
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 select cron.schedule('mark-waiting-papers', '* * * * *', $$
-  select net.http_post(url := 'https://pklonzjnwvtkddksfjza.supabase.co/functions/v1/api/ai-check',
+  select net.http_post(url := 'https://iwqponrkelgqhhtzykpy.supabase.co/functions/v1/api/ai-check',
     headers := '{"content-type":"application/json"}'::jsonb, body := '{"sweep":true}'::jsonb, timeout_milliseconds := 5000)
   where exists (select 1 from public.checks where status in ('received', 'marking', 'checking'))
 $$);
