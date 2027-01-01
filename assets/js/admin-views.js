@@ -268,7 +268,7 @@
       <section class="panel stack">
         <label class="switch"><input type="checkbox" id="pause" ${s.ai_paused ? "checked" : ""}> Pause paper checking for everyone</label>
         <label class="switch"><input type="checkbox" id="auto" ${s.marking_on ? "checked" : ""}> Mark papers automatically</label>
-        <p class="hint">Off: every paper waits for you under Papers. Turn it on only after the API key is saved and the setup file has been run.</p>
+        <p class="hint">Off: every paper waits for you under Papers. Turn it on only after ANTHROPIC_API_KEY is saved in Supabase.</p>
         <p class="hint">Students see the message below instead of being charged a check. It also pauses itself when the monthly budget is used up.</p>
       </section>
       <section class="panel">${formHtml([
@@ -314,7 +314,7 @@
         <div class="field"><label for="anB">Message</label><textarea class="textarea" id="anB" name="b" rows="3" maxlength="600"></textarea></div><button class="btn btn-primary btn-sm" type="submit">Send announcement</button></form></section>
       <section class="panel stack"><h2>Student emails</h2><p class="muted">Sends you the email new students get when they register.</p><button class="btn btn-line btn-sm" id="mailT" type="button" style="justify-self:start">Send a test email</button></section>
       <section class="panel stack"><h2>Admins</h2><p class="muted">Admins can approve payments, set work and change settings. Only add people you trust.</p><button class="btn btn-line btn-sm" id="addAdmin" type="button" style="justify-self:start">Add an admin</button></section>`;
-    const paintA = () => { $("#accts").innerHTML = accts.length ? accts.map(row).join("") : `<p class="hint">No accounts yet. Students see "Account details coming soon" and a WhatsApp button.</p>`; };
+    const paintA = () => { $("#accts").innerHTML = accts.length ? accts.map(row).join("") : `<p class="hint">No accounts yet. Students see a WhatsApp button that asks you for the details.</p>`; };
     paintA();
     $("#accts").addEventListener("input", (e) => { const r = e.target.closest(".acct-row"); if (r) accts[+r.dataset.i][e.target.dataset.k] = e.target.value; });
     $("#accts").addEventListener("click", (e) => { if (e.target.dataset.rm != null) { accts.splice(+e.target.dataset.rm, 1); paintA(); } });
