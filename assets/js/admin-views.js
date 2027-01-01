@@ -298,6 +298,7 @@
   async function settings(el) {
     const s = live ? must(await db.from("settings").select("payment_accounts").eq("id", 1).single()) : P.settings;
     let accts = (s.payment_accounts || []).slice();
+    if (!accts.length) accts = ["Easypaisa", "JazzCash"].map((method) => ({ method, title: "", number: "", holder: "", note: "" }));
     const row = (a, i) => `<div class="acct-row" data-i="${i}">
       <select class="select" data-k="method" aria-label="Method">${["Bank transfer", "JazzCash", "Easypaisa", "Raast", "Card / abroad"].map((m) => `<option ${a.method === m ? "selected" : ""}>${m}</option>`).join("")}</select>
       <input class="input" data-k="title" placeholder="Bank / wallet name" value="${esc(a.title || "")}" aria-label="Bank or wallet">
