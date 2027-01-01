@@ -5,3 +5,8 @@ project_id = "nexlyr-for-students"
 
 [functions.api]
 verify_jwt = false
+
+
+# The free checker, for people without an account. It limits and checks every call itself.
+[functions.free]
+verify_jwt = false
