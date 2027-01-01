@@ -24,7 +24,7 @@ Static files, no build step. With no Supabase keys in `assets/js/config.js` the 
 
 ### Plans (editable in **Plans**)
 
-Student plans only. The old teacher plan is switched off in the database. Prices, limits and features are read from the `plans` table by the website and the sign-up. Enter the real per-token prices in **Marking settings** so the cost figures are exact.
+Student plans only. The old teacher plan is switched off and goes with migration 019; its row is kept in `supabase/archive/teacher_features.sql`. Prices, limits and features are read from the `plans` table by the website and the sign-up. Enter the real per-token prices in **Marking settings** so the cost figures are exact.
 
 ---
 
@@ -91,10 +91,10 @@ Designed and built by Nexlyr Solutions.
 - **First admin login:** Supabase dashboard, Authentication, Users, Add user, with nexlyr.solutions@gmail.com and "Auto confirm user" on. It becomes an admin by itself (see `admin_invites` in 005).
 - **AI marking:** add `ANTHROPIC_API_KEY` under Edge Functions, Secrets. Until then reports are labelled as demos and nothing is counted.
 - Leads from the public demo form land in the panel under Leads.
-- The old teacher tables are still in the database, empty and unused (018). Their screens, sign-up form and pages are gone. The `api` function that is live now still holds three unused teacher actions (admins only); they go with its next deploy.
+- Teachers, classes, lectures, registers, class tests and teacher invoices leave the database with migration 019, which is written and tested but waits for the owner's approval in Supabase (nine empty tables, 24 functions, the old plan). Their full structure is in `supabase/archive/teacher_features.sql` for when they come back: run parts 1 and 2, then use parts 3 and 4 as the guide for the shared functions. The `api` function that is live now still holds three unused teacher actions (admins only, they answer with an error); they go with its next deploy.
 
 ## Dashboards
-- `supabase/migrations/20261222000007_progress.sql` stores watch time and builds the numbers behind the graphs (`my_stats`, `child_stats`, `teacher_stats`). It is already applied to the live database.
+- `supabase/migrations/20261222000007_progress.sql` stores watch time and builds the numbers behind the graphs (`my_stats`, `child_stats`). It is already applied to the live database.
 - The look is shared with the student site: same colours, fonts, buttons, menu, light and dark button and sound button. Edit those files there, then run `sh scripts/sync-look.sh ../nexlyr-for-students` here.
 
 ## Paper checker (January 2027)
