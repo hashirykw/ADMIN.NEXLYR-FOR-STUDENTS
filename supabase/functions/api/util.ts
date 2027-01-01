@@ -82,6 +82,12 @@ export async function saveSlip(db: SupabaseClient, owner: string, file: File | n
   return error ? "bad" : path;
 }
 
+export const slipOk = (f: File) => !!FILE_OK[f.type] && f.size <= 8 * 1024 * 1024;
+/** For the emailed login: 12 characters, none that look alike. */
+export function tempPassword(): string {
+  const A = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789", c = Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => A[n % A.length]).join("");
+  return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`;
+}
 export function randomPassword(): string {
   const words = ["Orbit", "Prism", "Quartz", "Delta", "Cobalt", "Vector", "Signal", "Harbor", "Summit", "Atlas"];
   const n = crypto.getRandomValues(new Uint32Array(3));

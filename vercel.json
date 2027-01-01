@@ -42,6 +42,10 @@
       "destination": "https://iwqponrkelgqhhtzykpy.supabase.co/functions/v1/mail-test"
     },
     {
+      "source": "/fn/approve",
+      "destination": "https://iwqponrkelgqhhtzykpy.supabase.co/functions/v1/approve"
+    },
+    {
       "source": "/fn/:route",
       "destination": "https://iwqponrkelgqhhtzykpy.supabase.co/functions/v1/api/:route"
     }

@@ -45,3 +45,32 @@ export function sendWelcome(to: string, w: { name: string; id?: string; code?: s
   const body = line(`Hi ${esc(first)}, we've received your registration. <b>${soon}</b>`) + (w.id ? line(`Your student ID is <b>${esc(w.id)}</b>.`) : "") + (w.code ? big(w.code) + line(HOW) : "") + line(now) + line(`<a href="https://yourexaminer.com/${w.code ? "portal" : "parent"}" style="color:#C9281D;font-weight:700">Open my portal</a>`);
   return send(to, "We've received your registration", html("We've received your registration.", body), `Hi ${first}, we've received your registration. ${soon}${w.id ? ` Your student ID is ${w.id}.` : ""}${w.code ? ` Your code is ${w.code}. ${HOW}` : ""} ${now} https://yourexaminer.com/${w.code ? "portal" : "parent"}`);
 }
+
+const first = (n: string) => n.split(" ")[0].slice(0, 30), rs = (n: number) => "Rs " + Number(n).toLocaleString("en-PK");
+const rows = (r: [string, string][]) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #07090D;margin:0 0 18px;font-size:14px">${r.map(([k, v]) => `<tr><td style="padding:10px 0;border-bottom:1px solid #d9dcd6;color:#5b646d">${esc(k)}</td><td align="right" style="padding:10px 0;border-bottom:1px solid #d9dcd6;font-weight:700">${esc(v)}</td></tr>`).join("")}</table>`;
+const flat = (r: [string, string][]) => r.map(([k, v]) => `${k}: ${v}`).join("\n");
+const go = (href: string, label: string) => `<p style="margin:0 0 16px"><a href="${href}" style="display:inline-block;background:#F0382B;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 20px;border-radius:10px">${label}</a></p>`;
+const SITE = "https://yourexaminer.com";
+
+/** A paid registration: we have the slip. The login comes after an admin approves it. */
+export function sendReceived(to: string, w: { name: string; id: string; plan: string; amount: number; method: string }) {
+  const r: [string, string][] = [["Student ID", w.id], ["Plan", w.plan], ["Amount", rs(w.amount)], ["Sent by", w.method], ["Status", "Being confirmed"]];
+  const a = `Hi ${first(w.name)}, we've received your registration and your payment slip.`, b = "Your payment is being confirmed. Our team will contact you within 1 to 2 working hours with your login ID and password.", c = "You don't need to send the slip again.";
+  return send(to, "Your payment is being confirmed", html("Your payment is being confirmed.", line(esc(a)) + line(`<b>${b}</b>`) + rows(r) + line(c)), `${a} ${b}\n\n${flat(r)}\n\n${c}`);
+}
+
+/** The slip is approved: a receipt, and for a new student the login. */
+export function sendApproved(to: string, w: { name: string; id: string; plan: string; amount?: number; method?: string; receipt?: string; until?: string; password?: string }) {
+  const r: [string, string][] = ([["Receipt", w.receipt], ["Plan", w.plan], ["Paid", w.amount ? rs(w.amount) : ""], ["Sent by", w.method], ["Active until", w.until], ["Student ID", w.id]] as [string, string | undefined][]).filter((x) => x[1]) as [string, string][];
+  const a = `Hi ${first(w.name)}, ${w.amount ? "your payment is confirmed" : "your account is ready"}.`, url = SITE + "/portal";
+  const login: [string, string][] = [["Login ID", to], ["Temporary password", w.password ?? ""]], how = "When you sign in, you'll choose your own password. Don't share this email with anyone.";
+  return send(to, w.password ? "Your YourExaminer login" : "Your payment is confirmed",
+    html(w.password ? "Your account is open." : "Your payment is confirmed.", line(esc(a)) + (w.password ? rows(login) + line(how) : "") + go(url, w.password ? "Sign in" : "Open my portal") + (w.amount ? `<h2 style="font-size:16px;margin:22px 0 10px">Your receipt</h2>` : "") + rows(r)),
+    `${a}\n\n${w.password ? flat(login) + "\n" + how + "\n\n" : ""}${url}\n\n${flat(r)}`);
+}
+
+/** The slip could not be confirmed: why, and where to send it again. */
+export function sendRejected(to: string, w: { name: string; reason: string; fresh: boolean; plan: string }) {
+  const a = `Hi ${first(w.name)}, we couldn't confirm your payment.`, url = w.fresh ? `${SITE}/join?plan=${encodeURIComponent(w.plan)}` : `${SITE}/portal#billing`, b = w.fresh ? "Fill in the form again with the same email and number, and add the right slip." : "You can send a new slip from your portal.";
+  return send(to, "We couldn't confirm your payment", html("We couldn't confirm your payment.", line(esc(a)) + line(`<b>${esc(w.reason)}</b>`) + line(b) + go(url, "Send the slip again")), `${a}\n\n${w.reason}\n\n${b} ${url}`);
+}

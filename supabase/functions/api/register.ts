@@ -1,15 +1,14 @@
 // POST /functions/v1/api/register  (multipart/form-data, no login needed)
 //
-// kind=student → creates the student's login in one step and files the payment slip for a
-//                paid plan (admin approves it later).
+// kind=student → Free plan: the login opens straight away, with the password from the form.
+//                Paid plan: the slip is filed and nobody can sign in yet. When the admin approves it,
+//                ../approve makes a temporary password and emails the login.
 // kind=parent  → creates a parent login tied to one student, using the code the student shares.
 //
-// Improves on the englishwithsxa fee-slip flow: the account exists the moment the form is sent
-// (the student can sign in and use the Free plan straight away), the slip is tied to that account,
-// and the admin gets a bell notification instead of a WhatsApp forward.
-import { onItsWay, sendWelcome } from "./mail.ts";
+// The slip is tied to the student's record, and the admin gets a bell notification.
+import { onItsWay, sendReceived, sendWelcome } from "./mail.ts";
 import { issueCode } from "./verify.ts";
-import { allow, clean, cors, emailOk, examDate, fail, ipHash, json, notifyAdmins, phoneOk, saveSlip, service } from "./util.ts";
+import { allow, clean, cors, emailOk, examDate, fail, ipHash, json, notifyAdmins, phoneOk, saveSlip, service, slipOk, tempPassword } from "./util.ts";
 
 const PAID = ["student", "pro", "season"];
 const METHODS = ["Bank transfer", "JazzCash", "Easypaisa", "Raast", "Card / abroad"];
@@ -56,8 +55,6 @@ export default async (req: Request): Promise<Response> => {
   }
 
   // ───────── student account ─────────
-  const password = String(form.get("password") ?? "");
-  if (password.length < 8 || password.length > 72) return fail(req, "password");
   const level = ["O", "A", "Both"].includes(clean(form.get("level"), 4)) ? clean(form.get("level"), 4) : "O";
   const plan = clean(form.get("plan"), 20) || "free";
   const { data: planRow } = await db.from("plans").select("id, name, price_pkr, audience, active, whole_period").eq("id", plan).maybeSingle();
@@ -65,9 +62,39 @@ export default async (req: Request): Promise<Response> => {
 
   const proof = form.get("proof") instanceof File ? form.get("proof") as File : null;
   const paid = PAID.includes(plan) && planRow.price_pkr > 0;
+  const password = paid ? tempPassword() + tempPassword() : String(form.get("password") ?? "");   // paid: a password nobody knows, until the slip is approved
+  if (password.length < 8 || password.length > 72) return fail(req, "password");
   const exam = paid && planRow.whole_period ? examDate(form.get("exam_date")) : null;
   if (paid && planRow.whole_period && !exam) return fail(req, "exam_date");
   if (paid && (!proof || !proof.size) && !clean(form.get("reference"), 80)) return fail(req, "proof");
+  if (paid && proof && proof.size && !slipOk(proof)) return fail(req, "file_type");
+
+  const months = planRow.whole_period ? 1 : Math.min(12, Math.max(1, parseInt(clean(form.get("months"), 2)) || 1));
+  const method = METHODS.includes(clean(form.get("method"), 30)) ? clean(form.get("method"), 30) : "Bank transfer", amount = planRow.price_pkr * months;
+  /** Files the slip, tells the admin and the student. false = the slip could not be saved. */
+  const fileSlip = async (uid: string, code: string, to: string): Promise<boolean | null> => {
+    const slip = await saveSlip(db, uid, proof);
+    if (slip === "bad") return null;
+    const { error } = await db.from("payments").insert({
+      kind: "plan", student_id: uid, plan_id: plan, months, exam_date: exam, amount_pkr: amount,
+      method, reference: clean(form.get("reference"), 80), slip_path: slip, payer_note: clean(form.get("note"), 500),
+    });
+    if (error) { console.error("register slip", error.message); return null; }
+    await notifyAdmins(db, "New payment slip", `${name} (${code}) · ${phone} · ${planRow.name}${exam ? " to " + exam : " × " + months} · Rs ${amount}. Approve it to email their login. They were promised 1 to 2 working hours.`, "/#payments");
+    return await onItsWay(sendReceived(to, { name, id: code, plan: planRow.name, amount, method }));
+  };
+
+  // Registered before and still waiting: a slip that was turned down can be sent again, with the same email and number.
+  const { data: keys } = await db.rpc("signup_keys_for", { p_email: email, p_phone: phone });
+  const { data: old } = await db.from("signup_keys").select("phone_key, who:profiles(id, code, email)").eq("email_key", keys?.email ?? "").maybeSingle();
+  const was = old?.who as unknown as { id: string; code: string; email: string } | null;
+  if (was && (await db.auth.admin.getUserById(was.id)).data?.user?.app_metadata?.login === "waiting") {
+    const { count: open } = await db.from("payments").select("id", { count: "exact", head: true }).eq("student_id", was.id).in("status", ["pending", "approved"]);
+    if (open || !paid) return fail(req, "waiting", 409);
+    if (old!.phone_key !== keys?.phone) return fail(req, "waiting_phone", 409);
+    const mailed = await fileSlip(was.id, was.code, was.email);
+    return mailed === null ? fail(req, "server", 500) : json(req, { ok: true, kind, code: was.code, plan: planRow.name, mailed, pending: true, waiting: true });
+  }
 
   // One student, one free account: the same email, number or browser can't open a second one.
   const dev = clean(form.get("device"), 60), device = /^[a-z0-9-]{16,60}$/i.test(dev) ? dev : null;
@@ -75,7 +102,7 @@ export default async (req: Request): Promise<Response> => {
   if (used) return fail(req, used, 409);
 
   const { data: created, error: authErr } = await db.auth.admin.createUser({
-    email, password, email_confirm: true,
+    email, password, email_confirm: true, ...(paid ? { ban_duration: "876000h", app_metadata: { login: "waiting" } } : {}),      // paid: signing in stays shut until approval
     user_metadata: { full_name: name, phone, country, level, school: clean(form.get("school"), 120) },
   });
   if (authErr || !created?.user) {
@@ -83,29 +110,19 @@ export default async (req: Request): Promise<Response> => {
     return fail(req, taken ? "email_taken" : "server", taken ? 409 : 500);
   }
   const uid = created.user.id;
-  const { data: keys } = await db.rpc("signup_keys_for", { p_email: email, p_phone: phone });
   const { error: keyErr } = await db.from("signup_keys").insert({ user_id: uid, email_key: keys?.email, phone_key: keys?.phone, device_key: device });
   if (keyErr) { await db.auth.admin.deleteUser(uid); return fail(req, (await db.rpc("signup_taken", { p_email: email, p_phone: phone, p_device: device })).data || "server", 409); }
   const { data: profile } = await db.from("profiles").select("code").eq("id", uid).single();
-  const mailed = await onItsWay(issueCode(db, uid, email, { name, id: profile?.code }));
-  await notifyAdmins(db, "New student: contact them", `${name} (${profile?.code}) · ${phone} · ${planRow.name}. The email promises 1 to 2 working hours.`, "/#students");
-  const from = clean(form.get("from"), 20);                            // a friend's link
-  const friend = from ? !!(await db.rpc("set_inviter", { p_student: uid, p_code: from })).data : false;
+  const invite = async () => { const from = clean(form.get("from"), 20); return from ? !!(await db.rpc("set_inviter", { p_student: uid, p_code: from })).data : false; };   // a friend's link
 
-  // paid plan → slip
-  let pending = false;
   if (paid) {
-    const slip = await saveSlip(db, uid, proof);
-    if (slip === "bad") return json(req, { ok: true, code: profile?.code, mailed, pending: false, slip: "bad" });
-    const months = planRow.whole_period ? 1 : Math.min(12, Math.max(1, parseInt(clean(form.get("months"), 2)) || 1));
-    const method = METHODS.includes(clean(form.get("method"), 30)) ? clean(form.get("method"), 30) : "Bank transfer";
-    await db.from("payments").insert({
-      kind: "plan", student_id: uid, plan_id: plan, months, exam_date: exam, amount_pkr: planRow.price_pkr * months,
-      method, reference: clean(form.get("reference"), 80), slip_path: slip, payer_note: clean(form.get("note"), 500),
-    });
-    await notifyAdmins(db, "New payment slip", `${name} · ${planRow.name}${exam ? " to " + exam : " × " + months} · Rs ${planRow.price_pkr * months}`, "/#payments");
-    pending = true;
+    const { error: shut } = await db.from("profiles").update({ status: "suspended" }).eq("id", uid);      // and the database refuses them too
+    const mailed = shut ? null : await fileSlip(uid, profile?.code ?? "", email);
+    if (mailed === null) { await db.auth.admin.deleteUser(uid); return fail(req, "server", 500); }
+    return json(req, { ok: true, kind, code: profile?.code, plan: planRow.name, mailed, pending: true, waiting: true, friend: await invite() });
   }
 
-  return json(req, { ok: true, kind, code: profile?.code, plan: planRow.name, mailed, pending, friend });
+  const mailed = await onItsWay(issueCode(db, uid, email, { name, id: profile?.code }));
+  await notifyAdmins(db, "New student: contact them", `${name} (${profile?.code}) · ${phone} · ${planRow.name}. The email promises 1 to 2 working hours.`, "/#students");
+  return json(req, { ok: true, kind, code: profile?.code, plan: planRow.name, mailed, pending: false, friend: await invite() });
 };

@@ -7,6 +7,9 @@
 
   async function subjects() { if (!live) return N.D.subjects; if (!N._subs) N._subs = must(await db.from("subjects").select("*").order("level", { ascending: false }).order("sort")); N.subjects = N._subs; return N._subs; }
 
+  // who has no login of their own yet: { id: "waiting" | "temp" }. Without an answer the lists still open, only the label is missing.
+  const states = async () => { try { return (await N.approve({ action: "states" })).states || {}; } catch (e) { return {}; } };
+
   // ───────── payments ─────────
   async function payments(el) {
     let status = "pending";
@@ -14,12 +17,13 @@
     async function load() {
       let rows;
       if (live) {
+        const st = status === "pending" ? await states() : {};
         rows = must(await db.from("payments").select("*, student:profiles!payments_student_id_fkey(full_name, code, phone)").eq("kind", "plan").eq("status", status).order("created_at", { ascending: status === "pending" }).limit(300))
-          .map((p) => ({ ...p, who: p.student ? p.student.full_name : "—", code: p.student ? p.student.code : "", phone: p.student && p.student.phone }));
+          .map((p) => ({ ...p, who: p.student ? p.student.full_name : "—", code: p.student ? p.student.code : "", phone: p.student && p.student.phone, fresh: st[p.student_id] === "waiting" }));
       } else rows = P.payments.filter((p) => p.status === status);
       $("#payT").innerHTML = table([
         { h: "Sent", v: (p) => `<span title="${esc(date(p.created_at))}">${esc(ago(p.created_at))}</span>` },
-        { h: "From", v: (p) => `<div class="cell-main"><b>${esc(p.who)}</b><small class="mono">${esc(p.code)}</small></div>` },
+        { h: "From", v: (p) => `<div class="cell-main"><b>${esc(p.who)}</b><small class="mono">${esc(p.code)}</small>${p.status === "pending" ? `<small>${p.fresh ? "New, no login yet" : "Has an account"}</small>` : ""}</div>` },
         { h: "For", v: (p) => p.exam_date || p.plan_id === "season" ? `${esc(planName(p.plan_id))}<br><small class="muted">until ${esc(p.exam_date ? date(p.exam_date) : "no date")}</small>` : `${esc(planName(p.plan_id))} × ${p.months}` },
         { h: "Amount", v: (p) => `<b class="num">${esc(rs(p.amount_pkr))}</b>` },
         { h: "Method", v: (p) => `${esc(p.method || "—")}${p.reference ? `<br><small class="mono muted">${esc(p.reference)}</small>` : ""}` },
@@ -31,19 +35,19 @@
         if (e.target.dataset.slip) {
           let url = null; if (live && p.slip_path) { const { data } = await db.storage.from("slips").createSignedUrl(p.slip_path, 600); url = data && data.signedUrl; }
           const body = modal(`${p.who} · ${rs(p.amount_pkr)}`, `${p.method || ""}${p.reference ? " · Ref " + p.reference : ""} · ${date(p.created_at)}`,
-            (url ? (/\.pdf$/i.test(p.slip_path) ? `<iframe class="slip-frame" src="${esc(url)}" title="Slip"></iframe>` : `<img class="slip-img" src="${esc(url)}" alt="Payment slip">`) : `<div class="empty">${live ? "No slip file: they typed a transaction ID instead." : "Preview: the uploaded slip shows here."}</div>`) +
+            (p.payer_note ? `<p class="note" style="margin-bottom:14px"><span><b>Their note:</b> ${esc(p.payer_note)}</span></p>` : "") + (url ? (/\.pdf$/i.test(p.slip_path) ? `<iframe class="slip-frame" src="${esc(url)}" title="Slip"></iframe>` : `<img class="slip-img" src="${esc(url)}" alt="Payment slip">`) : `<div class="empty">${live ? "No slip file: they typed a transaction ID instead." : "Preview: the uploaded slip shows here."}</div>`) +
             (p.status === "pending" ? `<div class="row" style="margin-top:16px"><button class="btn btn-primary" data-ok="${p.id}">Approve</button><button class="btn btn-ghost" data-no="${p.id}">Reject</button>${p.phone ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="${esc(wa(p.phone, "Hi " + p.who + ", about your YourExaminer payment slip: "))}">WhatsApp</a>` : ""}</div>` : ""), { wide: true });
-          body.onclick = (ev) => { if (ev.target.dataset.ok || ev.target.dataset.no) { close(); $("#payT").onclick(ev); } };
+          body.onclick = async (ev) => { if (ev.target.dataset.no) { close(); $("#payT").onclick(ev); } else if (ev.target.dataset.ok) $("#payT").onclick(ev); };
           return;
         }
         if (e.target.dataset.ok) {
           btn(e.target, "loading");
-          try { if (live) must(await db.rpc("review_payment", { p_id: id, p_approve: true })); else p.status = "approved"; toast(`${p.who}'s ${planName(p.plan_id)} plan is active.`); load(); N.refreshCounts(); }
+          try { const r = await N.approve({ action: "approve", id, p }); if (!live) p.status = "approved"; load(); N.refreshCounts(); loginBox(r, `Their plan, ${planName(p.plan_id)}, is active.`); }
           catch (er) { btn(e.target, "error", 1500); toast(er.message); }
           return;
         }
-        modal("Reject this slip?", `${p.who} · ${rs(p.amount_pkr)}`, formHtml([{ name: "reason", label: "Reason the student will see", type: "textarea", full: true, rows: 3, value: "We couldn't find this payment. Please check the amount and account, then send the slip again." }], "Reject slip"));
-        onForm(async (d) => { if (live) must(await db.rpc("review_payment", { p_id: id, p_approve: false, p_reason: d.reason })); else p.status = "rejected"; toast("Slip rejected. They've been told why."); load(); N.refreshCounts(); });
+        modal("Reject this slip?", `${p.who} · ${rs(p.amount_pkr)}`, formHtml([{ name: "reason", label: "Reason we email to the student", type: "textarea", full: true, rows: 3, value: "We couldn't find this payment. Please check the amount and account, then send the slip again." }], "Reject slip"));
+        onForm(async (d) => { const r = await N.approve({ action: "reject", id, reason: d.reason, p }); if (!live) p.status = "rejected"; toast(r.mailed ? "Slip rejected. We've emailed them why." : "Slip rejected, but the email didn't go. Message them on WhatsApp."); load(); N.refreshCounts(); });
       };
     }
     $$("input[name=ps]", el).forEach((r) => r.addEventListener("change", () => { status = r.value; load(); }));
@@ -55,7 +59,7 @@
     el.innerHTML = `<div class="bar"><input class="input" id="sq" type="search" placeholder="Search name, email, phone or NX- code"><span class="muted" id="sc"></span></div><div id="sT"></div>`;
     let rows = [];
     async function load() {
-      const q = $("#sq").value.trim(); N.unconf = live ? Object.fromEntries((must(await db.rpc("admin_unconfirmed")) || []).map((x) => [x.id, x])) : {};
+      const q = $("#sq").value.trim(); N.noLogin = live ? await states() : { "s-0009": "waiting" }; N.unconf = live ? Object.fromEntries((must(await db.rpc("admin_unconfirmed")) || []).map((x) => [x.id, x])) : {};
       rows = live ? must(await db.rpc("admin_students", { p_q: q || null })) : P.students.filter((s) => !q || (s.name + s.email + s.code + s.phone).toLowerCase().includes(q.toLowerCase()));
       $("#sc").textContent = rows.length + " shown";
       $("#sT").innerHTML = table([
@@ -64,7 +68,7 @@
         { h: "Papers", v: (s) => `<span class="num">${s.checks_month}</span>` },
         { h: "Level", v: (s) => esc({ O: "O Level", A: "A Level", Both: "O and A" }[s.level] || s.level || "—") }, { h: "Country", v: (s) => esc(s.country) },
         { h: "Joined", v: (s) => esc(short(s.created_at)) },
-        { h: "", cls: "acts-cell", v: (s) => `<div class="acts">${s.status !== "active" ? pill("suspended") : ""}${N.unconf[s.id] ? pill("pending", "email not confirmed") : ""}<button class="btn btn-line btn-sm" data-s="${s.id}">Manage</button></div>` }
+        { h: "", cls: "acts-cell", v: (s) => `<div class="acts">${s.status !== "active" && N.noLogin[s.id] !== "waiting" ? pill("suspended") : ""}${N.noLogin[s.id] ? pill("pending", N.noLogin[s.id] === "waiting" ? "waiting for approval" : "login sent") : N.unconf[s.id] ? pill("pending", "email not confirmed") : ""}<button class="btn btn-line btn-sm" data-s="${s.id}">Manage</button></div>` }
       ], rows, q ? "No students match." : "No students yet. They show up here the moment they sign up.");
     }
     if (params && params.q) $("#sq").value = params.q;
@@ -73,6 +77,7 @@
     load();
   }
   function manageStudent(s, reload) {
+    const nl = (N.noLogin || {})[s.id];
     const body = modal(s.name, `${s.code} · ${s.email} · ${s.phone || "no phone"}`, `
       <div class="stack">
         <div class="row"><a class="btn btn-line btn-sm" target="_blank" rel="noopener" href="${esc(wa(s.phone, "Hi " + s.name + ", this is YourExaminer. "))}">WhatsApp</a><a class="btn btn-line btn-sm" href="#checks?student=${esc(s.id)}">Their papers</a><a class="btn btn-line btn-sm" href="#assignments?student=${esc(s.code)}">Set them work</a></div>
@@ -81,7 +86,7 @@
         <h3>Give a plan by hand</h3>
         <form class="form" id="gp"><div class="grid-2"><div class="field"><label for="gpPlan">Plan</label><select class="select" id="gpPlan" name="plan"><option value="student">Student</option><option value="pro">Pro</option><option value="season">Exam season pass</option></select></div><div class="field"><label for="gpDays">Days</label><input class="input" id="gpDays" name="days" type="number" value="30" min="1" max="400"></div></div><button class="btn btn-primary btn-sm" type="submit">Add plan</button></form>
         <hr class="divider">
-        <div class="row"><button class="btn btn-line btn-sm" type="button" id="rp">Reset password</button>${(N.unconf || {})[s.id] ? '<button class="btn btn-primary btn-sm" type="button" id="cfmE">Confirm email by hand</button>' : ""}<button class="btn btn-line btn-sm" type="button" id="frd">Allow a second account on their device</button><button class="btn btn-ghost btn-sm" type="button" id="sus">${s.status === "active" ? "Suspend account" : "Re-activate account"}</button></div>
+        ${nl ? `<p class="muted">${nl === "waiting" ? "They can't sign in yet. Approve their slip in Payment slips and their login is emailed. Use this button only to open the account without a slip." : "Their login was emailed. They haven't signed in and chosen their own password yet."}</p>` : ""}<div class="row">${nl ? `<button class="btn btn-primary btn-sm" type="button" id="sl">${nl === "waiting" ? "Open the account and email their login" : "Email a new login"}</button>` : '<button class="btn btn-line btn-sm" type="button" id="rp">Reset password</button>'}${!nl && (N.unconf || {})[s.id] ? '<button class="btn btn-primary btn-sm" type="button" id="cfmE">Confirm email by hand</button>' : ""}<button class="btn btn-line btn-sm" type="button" id="frd">Allow a second account on their device</button>${nl === "waiting" ? "" : `<button class="btn btn-ghost btn-sm" type="button" id="sus">${s.status === "active" ? "Suspend account" : "Re-activate account"}</button>`}</div>
         <div id="out"></div>
         <hr class="divider">
         <h3>Signed in on</h3><p class="muted">2 devices at most. Sign one out to free its place.</p><div id="plc"></div>
@@ -93,8 +98,17 @@
     body.querySelector("#gp").addEventListener("submit", async (e) => { e.preventDefault(); const b = e.target.querySelector("button"); btn(b, "loading"); try { await fn("grant_plan", { user_id: s.id, plan_id: e.target.plan.value, days: +e.target.days.value }); btn(b, "success", 1500); reload(); } catch (er) { btn(b, "error", 1500); toast(er.message); } });
     const act = (id, name, said) => { const b = body.querySelector(id); if (b) b.onclick = async () => { btn(b, "loading"); try { if (live) must(await db.rpc(name, { p_student: s.id })); btn(b, "success", 1500); toast(said); reload(); } catch (er) { btn(b, "error", 1500); toast(er.message); } }; };
     act("#cfmE", "admin_confirm_email", "Email confirmed. They can use their checks."); act("#frd", "admin_free_device", "Device freed. A brother or sister can now sign up on it.");
-    body.querySelector("#rp").addEventListener("click", async (e) => { btn(e.target, "loading"); try { const r = await fn("reset_password", { user_id: s.id }); btn(e.target, null); body.querySelector("#out").innerHTML = credBox({ Email: s.email, "New password": r.password }, s.phone, `Your YourExaminer password was reset.\nEmail: ${s.email}\nPassword: ${r.password}\nSign in: ${N.C.STUDENT_SITE}/portal`); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } });
-    body.querySelector("#sus").addEventListener("click", async (e) => { const st = s.status === "active" ? "suspended" : "active"; btn(e.target, "loading"); try { await fn("set_status", { user_id: s.id, status: st }); s.status = st; close(); toast(st === "suspended" ? "Account suspended." : "Account active again."); reload(); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } });
+    const on = (q, f) => { const b = body.querySelector(q); if (b) b.addEventListener("click", f); };
+    on("#sl", async (e) => { btn(e.target, "loading"); try { const r = await N.approve({ action: "send_login", user_id: s.id, p: { who: s.name, phone: s.phone, fresh: true } }); reload(); loginBox(r, "They can sign in now."); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } });
+    on("#rp", async (e) => { btn(e.target, "loading"); try { const r = await fn("reset_password", { user_id: s.id }); btn(e.target, null); body.querySelector("#out").innerHTML = credBox({ Email: s.email, "New password": r.password }, s.phone, `Your YourExaminer password was reset.\nEmail: ${s.email}\nPassword: ${r.password}\nSign in: ${N.C.STUDENT_SITE}/portal`); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } });
+    on("#sus", async (e) => { const st = s.status === "active" ? "suspended" : "active"; btn(e.target, "loading"); try { await fn("set_status", { user_id: s.id, status: st }); s.status = st; close(); toast(st === "suspended" ? "Account suspended." : "Account active again."); reload(); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } });
+  }
+  // after an approval: the new login, once, in case the email doesn't reach them
+  function loginBox(r, said) {
+    if (r.login_failed) { modal(`${r.name}: approved`, said, '<p class="note note-bad">The plan is active, but the login could not be made. Open Students, press Manage on this student, then "Email their login".</p>'); return; }
+    if (!r.login) { close(); toast(said + (r.mailed ? " We've emailed the receipt." : " The receipt email didn't go.")); return; }
+    modal(`${r.name}: account open`, said, `<p class="note ${r.mailed ? "" : "note-bad"}"><span>${r.mailed ? `We've emailed the login to <b>${esc(r.login.id)}</b>. You don't have to do anything else.` : "The email didn't go. Send the login on WhatsApp with the button below."}</span></p>` +
+      credBox({ "Login ID": r.login.id, "Temporary password": r.login.password }, r.phone, `Hi ${r.name}, your YourExaminer account is open.\nLogin ID: ${r.login.id}\nTemporary password: ${r.login.password}\nSign in: ${N.C.STUDENT_SITE}/portal\nYou'll choose your own password when you sign in.`));
   }
   function credBox(pairs, phone, message) {
     return `<div class="cred" style="margin-top:16px">${Object.entries(pairs).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
