@@ -23,8 +23,10 @@ html.vt *{transition:none!important}html.vt .dial :is(.ring,.orb){transition:tra
 
 body>footer.foot,.foot{padding-bottom:84px}
 
-/* thin scrollbar on every page */
-::-webkit-scrollbar{width:5px!important;height:5px!important}::-webkit-scrollbar-track{background:transparent!important}::-webkit-scrollbar-thumb{border:0!important;border-radius:5px!important;background:var(--color-ink,var(--ink))!important}::-webkit-scrollbar-thumb:hover{background:var(--cy)!important}
+/* the scroll bar: page colour behind, red handle, in both modes; inner lists have no track of their own colour */
+::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}html::-webkit-scrollbar-track{background:var(--color-paper,var(--paper));box-shadow:inset 1px 0 0 color-mix(in srgb,var(--color-ink,var(--ink)) 16%,transparent)}::-webkit-scrollbar-button{display:none}
+::-webkit-scrollbar-thumb{min-height:56px;border:3px solid transparent;border-radius:6px;background:#F0382B content-box}::-webkit-scrollbar-thumb:is(:hover,:active){background:var(--color-ink,var(--ink)) content-box}
+@supports not selector(::-webkit-scrollbar){html{scrollbar-color:#F0382B var(--color-paper,var(--paper))}:where(dialog,ul,ol,div){scrollbar-color:#F0382B transparent;scrollbar-width:thin}}
 
 /* depth */
 .page-head::after,.gx img,.dk .im img{translate:var(--ax,0) var(--ay,0);transition:translate .3s ease-out,transform .9s cubic-bezier(.16,1,.3,1)}

@@ -5,9 +5,6 @@ h1 { font-weight: 400; letter-spacing: -.02em; }
 h3, h4, .plan-name, .note-row h3 { font-family: var(--font-body); font-weight: 700; letter-spacing: -.015em; }
 :focus-visible { outline: 3px solid var(--cy); }
 ::selection { background: var(--cy); color: #07090D; }
-::-webkit-scrollbar { width: 14px; height: 12px; } ::-webkit-scrollbar-track { background: var(--color-paper); }
-::-webkit-scrollbar-thumb { border: 3px solid var(--color-paper); border-radius: 7px; background: repeating-linear-gradient(135deg, var(--color-ink) 0 4px, var(--cy) 4px 6px); } ::-webkit-scrollbar-thumb:hover { background: var(--cy); }
-@supports not selector(::-webkit-scrollbar) { html { scrollbar-color: var(--color-ink) var(--color-paper); } }
 
 /* nav */
 .nav { top: 14px; margin-top: 14px; }
