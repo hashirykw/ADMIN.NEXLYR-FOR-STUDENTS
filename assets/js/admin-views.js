@@ -264,7 +264,7 @@
     const o = live ? must(await db.rpc("admin_overview")) : { ai_cost_month: 1310, checks_month: 142, budget: s.monthly_budget_pkr };
     el.innerHTML = `
       <div class="kpis"><div class="kpi"><span>AI cost this month</span><b>${esc(rs(Math.round(o.ai_cost_month)))}</b><small>${pct(o.ai_cost_month, s.monthly_budget_pkr)}% of budget</small></div>
-        <div class="kpi"><span>Checks this month</span><b>${o.checks_month}</b><small>${o.checks_month ? esc(rs(Math.round(o.ai_cost_month / o.checks_month * 10) / 10)) + " average each" : ""}</small></div></div>
+        <div class="kpi"><span>Papers this month</span><b>${o.checks_month}</b><small>${o.checks_month ? esc(rs(Math.round(o.ai_cost_month / o.checks_month * 10) / 10)) + " average each" : ""}</small></div></div>
       <section class="panel stack">
         <label class="switch"><input type="checkbox" id="pause" ${s.ai_paused ? "checked" : ""}> Pause paper checking for everyone</label>
         <label class="switch"><input type="checkbox" id="auto" ${s.marking_on ? "checked" : ""}> Mark papers automatically</label>
@@ -301,9 +301,9 @@
     if (!accts.length) accts = ["Easypaisa", "JazzCash"].map((method) => ({ method, title: "", number: "", holder: "", note: "" }));
     const row = (a, i) => `<div class="acct-row" data-i="${i}">
       <select class="select" data-k="method" aria-label="Method">${["Bank transfer", "JazzCash", "Easypaisa", "Raast", "Card / abroad"].map((m) => `<option ${a.method === m ? "selected" : ""}>${m}</option>`).join("")}</select>
-      <input class="input" data-k="title" placeholder="Bank / wallet name" value="${esc(a.title || "")}" aria-label="Bank or wallet">
-      <input class="input mono" data-k="number" placeholder="Account / IBAN / number" value="${esc(a.number || "")}" aria-label="Account number">
-      <input class="input" data-k="holder" placeholder="Account holder" value="${esc(a.holder || "")}" aria-label="Holder">
+      <input class="input mono" data-k="number" placeholder="Number or IBAN" value="${esc(a.number || "")}" aria-label="Account number">
+      <input class="input" data-k="holder" placeholder="Holder's name" value="${esc(a.holder || "")}" aria-label="Holder">
+      <input class="input" data-k="title" placeholder="Bank name" value="${esc(a.title || "")}" aria-label="Bank or wallet">
       <input class="input" data-k="note" placeholder="Note (optional)" value="${esc(a.note || "")}" aria-label="Note">
       <button class="btn btn-ghost btn-sm" type="button" data-rm="${i}" aria-label="Remove account">Remove</button></div>`;
     el.innerHTML = `
@@ -320,8 +320,12 @@
     $("#accts").addEventListener("click", (e) => { if (e.target.dataset.rm != null) { accts.splice(+e.target.dataset.rm, 1); paintA(); } });
     $("#addA").onclick = () => { accts.push({ method: "Bank transfer", title: "", number: "", holder: "", note: "" }); paintA(); $("#accts .acct-row:last-child [data-k=title]").focus(); };
     $("#saveA").onclick = async (e) => {
-      const clean = accts.filter((a) => a.number && a.number.trim()); btn(e.target, "loading");
-      try { if (live) must(await db.from("settings").update({ payment_accounts: clean, updated_at: new Date().toISOString() }).eq("id", 1)); else P.settings.payment_accounts = clean; accts = clean; paintA(); btn(e.target, "success", 1500); } catch (er) { btn(e.target, "error", 1500); toast(er.message); }
+      // take what is on the screen, and never drop a half-filled row quietly
+      $("#accts").querySelectorAll("[data-k]").forEach((f) => { accts[+f.closest(".acct-row").dataset.i][f.dataset.k] = f.value.trim(); });
+      const half = accts.findIndex((a) => !a.number && (a.title || a.holder || a.note));
+      if (half > -1 || (accts.length && !accts.some((a) => a.number))) { const f = $(`#accts [data-i="${Math.max(half, 0)}"] [data-k=number]`); f.focus(); toast("Nothing was saved yet. Type the account number here first."); return; }
+      const clean = accts.filter((a) => a.number); btn(e.target, "loading");
+      try { if (live) must(await db.from("settings").update({ payment_accounts: clean, updated_at: new Date().toISOString() }).eq("id", 1)); else P.settings.payment_accounts = clean; accts = clean; paintA(); btn(e.target, "success", 1500); toast(clean.length ? "Saved. Students see it on the fees page now." : "Saved. No account is shown to students."); } catch (er) { btn(e.target, "error", 1500); toast(er.message); }
     };
     $("#anF").onsubmit = async (e) => {
       e.preventDefault(); if (!e.target.t.value.trim()) { e.target.t.closest(".field").classList.add("invalid"); return; }
@@ -330,7 +334,7 @@
     };
     $("#mailT").onclick = async (e) => {
       const b = e.currentTarget; btn(b, "loading");
-      try { const r = await fn("mail_test", {}); btn(b, "success", 1500); toast(`Sent to ${r.to}. Check the inbox, and Spam too.`); } catch (er) { btn(b, "error", 1500); toast(er.message); }
+      try { const r = await fn("mail_test", {}); btn(b, "success", 1500); try { localStorage.setItem("nx-setup", JSON.stringify({ ...JSON.parse(localStorage.getItem("nx-setup") || "{}"), mail: true })); } catch (er) {} toast(`Sent to ${r.to}. Check the inbox, and Spam too.`); } catch (er) { btn(b, "error", 1500); toast(er.message); }
     };
     $("#addAdmin").onclick = () => {
       modal("Add an admin", "They get full access to this panel.", formHtml([{ name: "name", label: "Name", required: true }, { name: "email", label: "Email", type: "email", required: true }], "Create admin login"));
