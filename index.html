@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-mode="dark">
+<html lang="en" data-mode="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#07090D">
-<script>(function(){var s;try{s=localStorage.getItem("nx-mode")}catch(e){}document.documentElement.dataset.mode=s==="light"?"light":"dark"})()</script>
+<meta name="theme-color" content="#F3F4F1">
+<script>/* light first; dark only for someone who picked it */(function(d){var s;try{s=localStorage.getItem("nx-mode")}catch(e){}s=s==="dark"?s:"light";d.documentElement.dataset.mode=s;if(s==="dark")d.querySelector("meta[name=theme-color]").content="#07090D"})(document)</script>
 <title>YourExaminer · Admin</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
