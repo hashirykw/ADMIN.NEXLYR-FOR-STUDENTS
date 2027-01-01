@@ -1,48 +1,36 @@
-/* Hallmark · genre: atmospheric · macrostructure: app shell (admin) · nav: N3 side-rail · footer: none
- * theme: custom (vibe: "midnight exam hall, examiner's red pen") · paper oklch(15.5% 0.022 250) · accent oklch(62.5% 0.222 28) red
- * display: Bricolage Grotesque · body: Instrument Sans · mono: JetBrains Mono
- * axes: dark / grotesk-sans / cool · enrichment: E-none (the product UI is the hero) · tone: technical, calm
- */
-
-@font-face { font-family: "Bricolage"; src: url("/assets/fonts/bricolage.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+/* YourExaminer: paper and ink, with one red. Same look as the home page. "data-mode" on <html> picks the theme. */
+@font-face { font-family: "Dela Gothic One"; src: url("/assets/fonts/dela.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "Instrument Sans"; src: url("/assets/fonts/instrument-sans.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url("/assets/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
-/* metric-matched fallbacks so the swap does not shift the page */
-@font-face { font-family: "Bricolage Fallback"; src: local("Arial"); size-adjust: 104%; ascent-override: 92%; descent-override: 26%; }
+@font-face { font-family: "Noto Nastaliq Urdu"; src: url("/assets/fonts/nastaliq-400.woff2") format("woff2"); font-weight: 400 599; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: "Noto Nastaliq Urdu"; src: url("/assets/fonts/nastaliq-700.woff2") format("woff2"); font-weight: 600 800; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
 @font-face { font-family: "Instrument Fallback"; src: local("Arial"); size-adjust: 96%; ascent-override: 98%; descent-override: 26%; }
 
 :root {
+  color-scheme: light;
+  --cy: #F0382B;
+  --color-paper: #F3F4F1; --color-paper-2: #FFFFFF; --color-paper-3: #E8EAE6; --color-paper-4: #DADDD8;
+  --color-line: rgb(7 9 13 / 0.34); --color-line-soft: rgb(7 9 13 / 0.17);
+  --color-ink: #07090D; --color-ink-2: #3A4047; --color-ink-3: #596068;
+  --color-scrim: rgb(7 9 13 / 0.62);
+  --color-accent: #BE261A; --color-accent-2: #CF2D21; --color-accent-deep: #F0382B; --color-accent-ink: #FFFFFF;
+  --color-accent-wash: rgb(240 56 43 / 0.2); --color-bloom-1: transparent; --color-bloom-2: transparent;
+  --color-good: #0B6B45; --color-good-wash: rgb(11 107 69 / 0.13);
+  --color-warn: #7A4B00; --color-warn-wash: rgb(240 170 40 / 0.24);
+  --color-bad: #86143F; --color-bad-wash: rgb(134 20 63 / 0.12);
+  --color-focus: #F0382B; --glass: rgb(255 255 255 / 0.88);
+}
+[data-mode="dark"] {
   color-scheme: dark;
-
-  /* canvas */
-  --color-paper: oklch(15.5% 0.022 250);
-  --color-paper-2: oklch(19% 0.026 250);
-  --color-paper-3: oklch(23.5% 0.03 250);
-  --color-paper-4: oklch(28% 0.034 250);
-  --color-line: oklch(33% 0.03 250);
-  --color-line-soft: oklch(25% 0.028 250);
-  --color-ink: oklch(96.5% 0.008 230);
-  --color-ink-2: oklch(81% 0.018 235);
-  --color-ink-3: oklch(65% 0.022 238);
-  --color-scrim: oklch(10% 0.02 250 / 0.72);
-
-  /* YourExaminer red */
-  --color-accent: oklch(62.5% 0.222 28);
-  --color-accent-2: oklch(76% 0.14 26);
-  --color-accent-deep: oklch(48% 0.19 28);
-  --color-accent-ink: oklch(15% 0.01 250);
-  --color-accent-wash: oklch(62.5% 0.222 28 / 0.12);
-  --color-bloom-1: oklch(48% 0.19 28 / 0.34);
-  --color-bloom-2: oklch(62.5% 0.222 28 / 0.13);
-
-  --color-good: oklch(79% 0.15 160);
-  --color-good-wash: oklch(79% 0.15 160 / 0.13);
-  --color-warn: oklch(84% 0.14 82);
-  --color-warn-wash: oklch(84% 0.14 82 / 0.13);
-  --color-bad: oklch(80% 0.11 355);
-  --color-bad-wash: oklch(80% 0.11 355 / 0.14);
-  --color-focus: oklch(76% 0.14 26);
-
+  --color-paper: #07090D; --color-paper-2: #10141A; --color-paper-3: #1A2027; --color-paper-4: #252C35;
+  --color-line: rgb(243 244 241 / 0.36); --color-line-soft: rgb(243 244 241 / 0.18);
+  --color-ink: #F3F4F1; --color-ink-2: #C9CFD5; --color-ink-3: #A3ABB4;
+  --color-accent: #FF9085; --color-accent-2: #FFC4BD; --color-accent-deep: #BE261A; --color-accent-ink: #07090D;
+  --color-good: #6FE0AE; --color-good-wash: rgb(111 224 174 / 0.15);
+  --color-warn: #FFD07A; --color-warn-wash: rgb(255 208 122 / 0.16);
+  --color-bad: #FFA6C4; --color-bad-wash: rgb(255 166 196 / 0.16); --glass: rgb(18 23 30 / 0.88);
+}
+:root {
   /* the examiner's sheet */
   --color-sheet: oklch(97.6% 0.006 90);
   --color-sheet-2: oklch(94.4% 0.009 88);
@@ -50,24 +38,24 @@
   --color-sheet-ink: oklch(23% 0.022 255);
   --color-sheet-ink-2: oklch(43% 0.02 255);
   --color-sheet-ink-3: oklch(56% 0.016 255);
-  --color-pen: oklch(51% 0.2 27);
-  --color-pen-wash: oklch(51% 0.2 27 / 0.1);
-  --color-pen-mark: oklch(88% 0.09 95 / 0.55);
+  --color-pen: #BE261A;
+  --color-pen-wash: rgb(240 56 43 / 0.16);
+  --color-pen-mark: rgb(240 56 43 / 0.42);
 
-  --font-display: "Bricolage", "Bricolage Fallback", system-ui, sans-serif;
+  --font-display: "Dela Gothic One", "Arial Black", sans-serif;
   --font-body: "Instrument Sans", "Instrument Fallback", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  --text-2xs: 0.6875rem;
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
+  --text-2xs: 0.8rem;
+  --text-xs: 0.86rem;
+  --text-sm: 0.95rem;
   --text-base: 1rem;
   --text-md: 1.125rem;
   --text-lg: 1.375rem;
   --text-xl: 1.75rem;
   --text-2xl: clamp(1.9rem, 2.4vw + 1rem, 2.6rem);
-  --text-3xl: clamp(2.2rem, 3.4vw + 1rem, 3.4rem);
-  --text-display: clamp(2.6rem, 5vw + 1rem, 5rem);
+  --text-3xl: clamp(2rem, 3vw + 1rem, 3.2rem);
+  --text-display: clamp(2.3rem, 4.2vw + 1rem, 4.4rem);
 
   --space-3xs: 4px;
   --space-2xs: 8px;
@@ -84,12 +72,12 @@
   --radius-sm: 10px;
   --radius-md: 16px;
   --radius-lg: 24px;
-  --radius-pill: 999px;
+  --radius-pill: 11px;
 
-  --rule: 1px solid var(--color-line-soft);
-  --rule-strong: 1px solid var(--color-line);
-  --shadow-lift: 0 1px 0 oklch(100% 0 0 / 0.04) inset, 0 18px 40px -18px oklch(5% 0.03 250 / 0.8);
-  --shadow-sheet: 0 30px 80px -30px oklch(5% 0.04 250 / 0.9), 0 2px 0 oklch(100% 0 0 / 0.5) inset;
+  --rule: 1.5px solid var(--color-line-soft);
+  --rule-strong: 2px solid var(--color-ink);
+  --shadow-lift: 0 22px 44px -34px rgb(7 9 13 / 0.55);
+  --shadow-sheet: 12px 12px 0 var(--cy);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
@@ -98,7 +86,7 @@
   --dur: 240ms;
   --dur-slow: 420ms;
 
-  --wrap: 1180px;
+  --wrap: 1208px;
   --wrap-narrow: 760px;
   --nav-h: 64px;
 }

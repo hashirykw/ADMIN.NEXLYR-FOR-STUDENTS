@@ -1,5 +1,5 @@
 // POST /functions/v1/api/payment  (multipart/form-data, signed in)
-// A signed-in student upgrades / renews a plan, or a teacher pays a monthly invoice, by sending a slip.
+// A signed-in student upgrades / renews a plan by sending a slip.
 import { allow, caller, clean, cors, examDate, fail, json, notifyAdmins, saveSlip, service } from "./util.ts";
 
 const METHODS = ["Bank transfer", "JazzCash", "Easypaisa", "Raast", "Card / abroad"];
@@ -21,19 +21,6 @@ export default async (req: Request): Promise<Response> => {
   const note = clean(form.get("note"), 500);
 
   // one open slip at a time per thing being paid, so double taps don't create duplicates
-  if (me.role === "teacher") {
-    const invoiceId = parseInt(clean(form.get("invoice_id"), 12));
-    const { data: inv } = await db.from("invoices").select("id, amount_pkr, month, status").eq("id", invoiceId).eq("teacher_id", me.id).maybeSingle();
-    if (!inv || inv.status !== "unpaid") return fail(req, "invoice");
-    const { count } = await db.from("payments").select("id", { count: "exact", head: true }).eq("invoice_id", inv.id).eq("status", "pending");
-    if (count) return fail(req, "already_pending", 409);
-    const slip = await saveSlip(db, me.id, proof);
-    if (slip === "bad") return fail(req, "file_type");
-    await db.from("payments").insert({ kind: "teacher_invoice", teacher_id: me.id, invoice_id: inv.id, amount_pkr: inv.amount_pkr, method, reference, slip_path: slip, payer_note: note });
-    await notifyAdmins(db, "Teacher invoice slip", `${me.full_name} · Rs ${inv.amount_pkr} for ${inv.month}`, "/#payments");
-    return json(req, { ok: true });
-  }
-
   if (me.role !== "student") return fail(req, "role", 403);
   const plan = clean(form.get("plan"), 20);
   const { data: planRow } = await db.from("plans").select("id, name, price_pkr, audience, active, whole_period").eq("id", plan).maybeSingle();

@@ -1,11 +1,11 @@
-# YourExaminer · Admin, teacher panel and backend
+# YourExaminer · Admin panel and backend
 
 Two things live in this repo:
 
-1. **The panel** (`index.html` + `assets/`) for `admin.yourexaminer.com`. Admins and teachers sign in to the same page; each sees their own menu.
-2. **The whole backend** (`supabase/`): database tables, security rules, storage buckets and the four server functions. The student site (`NEXLYR-FOR-STUDENTS`) talks to the same Supabase project.
+1. **The panel** (`index.html` + `assets/`) for `admin.yourexaminer.com`. Only admins sign in here, with a password and an authenticator code.
+2. **The whole backend** (`supabase/`): database tables, security rules, storage buckets and the server functions. The student site (`NEXLYR-FOR-STUDENTS`) talks to the same Supabase project.
 
-Static files, no build step. With no Supabase keys in `assets/js/config.js` the panel runs in **preview mode** with sample data. On the sign-in page, pick Admin or Teacher to look around.
+Static files, no build step. With no Supabase keys in `assets/js/config.js` the panel runs in **preview mode** with sample data. On the sign-in page, press Admin to look around.
 
 ---
 
@@ -13,25 +13,18 @@ Static files, no build step. With no Supabase keys in `assets/js/config.js` the 
 
 | Flow | What happens |
 |---|---|
-| Student signs up | `register` function creates the login immediately (Free plan works straight away). A class code puts them in a teacher's class. A paid plan sends the slip with the form. |
+| Student signs up | `register` function creates the login immediately (Free plan works straight away). A paid plan sends the slip with the form. |
 | Payment slip | Lands in **Payment slips** (bell + count in the menu). The slip opens in the panel. **Approve** starts or extends the plan and notifies the student. **Reject** asks for a reason the student sees. |
-| Teacher joins | They apply on `/join?as=teacher`. **Approve** creates their login, a 6-letter class code and a public page, then shows a message to send on WhatsApp. You can also **Add a teacher** directly. |
-| Teacher billing | On the 1st, **Teacher billing → Create invoices** bills last month: students in each class during that month × the teacher's rate (Rs 500 by default). Teachers pay with a slip from their panel. You approve it like any other slip. |
-| AI checking | `ai-check` reserves the check and counts the quota in one locked step. Short typed answers (≤ 6 marks) go to the light model; essays and photos go to Sonnet. The report comes back in the Cambridge examiner-report format. Teacher corrections are fed back as calibration for that subject. |
+| Assignments | **Assignments → Set work**, for everyone, one level or one student. It lands in the student's portal and on the parent's page. Students hand in text or photos, you mark it there. |
+| Parents | **Parents** lists every parent, their children and their WhatsApp number. |
+| Mock exam | Date, fee and open or closed are set on **Mock exam** and read by the website straight away. |
+| AI checking | `ai-check` reserves the check and counts the quota in one locked step. Short typed answers (≤ 6 marks) go to the light model; essays and photos go to Sonnet. The report comes back in the Cambridge examiner-report format. Your corrections are fed back as calibration for that subject. |
 | Cost control | A monthly AI budget pauses the checker by itself. **AI settings** has a pause switch with the message students see. Failed checks never count. |
-| Lectures | Unlisted YouTube links. The ID never reaches the browser as a link: `get_lecture()` checks the plan or class first. The player hides YouTube's own controls and shows the student ID moving across the video. |
-| Notes | Public notes are in the public `notes` bucket. Members-only notes are in the private `members-notes` bucket and open only for paid plans or the teacher's own class. |
+| Notes | Public notes are in the public `notes` bucket. Members-only notes are in the private `members-notes` bucket and open only for paid plans. |
 
 ### Plans (editable in **Plans**)
 
-| | Free | Student | Pro | Academy |
-|---|---|---|---|---|
-| Price | Rs 0 | Rs 999 / month | Rs 2,499 / month | Rs 500 per student / month (teacher pays) |
-| AI checks a month | 3 | 25 | 80 | 20 per student |
-| Longest question | 10 marks | any | any | any |
-| Photo answers, lectures, members' notes | — | ✓ | ✓ | ✓ (their teacher's) |
-
-Rough AI cost per check, using a Sonnet-class model at about 3k tokens in and 1.5k out: **Rs 8–12**. The light model costs much less. So Student costs about Rs 250 of AI at full use, Pro about Rs 800, and an Academy student about Rs 200. Enter the real per-token prices from Anthropic's pricing page in **AI settings** so the cost figures are exact.
+Student plans only. The old teacher plan is switched off in the database. Prices, limits and features are read from the `plans` table by the website and the sign-up. Enter the real per-token prices in **Marking settings** so the cost figures are exact.
 
 ---
 
@@ -69,11 +62,12 @@ Rough AI cost per check, using a Sonnet-class model at about 3k tokens in and 1.
 
 ```
 index.html                 the panel (sign-in + shell)
-assets/css/                tokens.css · base.css (shared with the student site) · report.css · admin.css
+assets/css/                tokens.css · base.css (shared with the student site) · ink.css · dock.css · dash.css · report.css (shared with the website) · panel.css (only this panel)
 assets/js/config.js        Supabase URL + publishable key
 assets/js/admin-core.js    helpers, modal, preview data
-assets/js/admin-views.js   admin pages: overview, slips, students, teachers, billing, checks, notes, lectures, plans, subjects, AI, settings
-assets/js/teacher-views.js teacher pages: my class, students, reports to review, notes, lectures, billing, public page
+assets/js/admin-views.js   admin pages: slips, leads, visitors, mock exam, students, papers, notes, plans, subjects, marking settings, settings
+assets/js/admin-home.js    overview
+assets/js/admin-work.js    assignments and parents
 assets/js/admin-app.js     sign-in, menu, router, notification bell
 assets/js/report.js        examiner report renderer (same file as the student site)
 supabase/migrations/       001 tables · 002 security, storage and every RPC · 003 plans, subjects, settings · 004 Data API access
@@ -84,7 +78,7 @@ supabase/functions/        register · payment · admin · ai-check (+ _shared/u
 - The browser only ever has the publishable key. Row-level security is on for every table.
 - Logins, money and AI results are only written by the functions, using the service role, or by `SECURITY DEFINER` functions that check the caller.
 - Students can't change their own role or plan. `profiles` has no update policy for them; they use `update_my_profile()`, which only touches name, phone, country, level and school.
-- Slips are in a private bucket that only admins can read. Answer photos can be read by the student, their teacher and admins.
+- Slips are in a private bucket that only admins can read. Answer photos can be read by the student and admins.
 - The Anthropic key is only a function secret. It is never in the database, this panel or the student site.
 - The student's answer goes to the model marked as data, with an instruction to ignore anything inside it that asks for marks.
 
@@ -93,15 +87,15 @@ Designed and built by Nexlyr Solutions.
 ## Live backend (22 December 2026)
 
 - Supabase project `nexlyr-for-students` (ref `iwqponrkelgqhhtzykpy`, Paris, moved here on 1 January 2027). All the files in `supabase/migrations` are applied, in order. Accounts made before the move are not in it.
-- One edge function, `api`, with routes /register, /payment, /admin and /ai-check. Deploy: `supabase functions deploy api --no-verify-jwt`.
+- Edge functions: `account` (register, payment), `api` (admin, ai-check, verify) and `free` (visitor checker). Deploy one with `supabase functions deploy <name> --no-verify-jwt`.
 - **First admin login:** Supabase dashboard, Authentication, Users, Add user, with nexlyr.solutions@gmail.com and "Auto confirm user" on. It becomes an admin by itself (see `admin_invites` in 005).
 - **AI marking:** add `ANTHROPIC_API_KEY` under Edge Functions, Secrets. Until then reports are labelled as demos and nothing is counted.
 - Leads from the public demo form land in the panel under Leads.
-- Student, parent and teacher screens for all of 005 are built: `assets/js/teacher-class.js` here; `portal-class.js` and `parent.js` on the student site. Public teacher pages are served by `api/teacher.mjs` at `/t/<slug>`.
+- The old teacher tables are still in the database, empty and unused (018). Their screens, sign-up form and pages are gone. The `api` function that is live now still holds three unused teacher actions (admins only); they go with its next deploy.
 
 ## Dashboards
 - `supabase/migrations/20261222000007_progress.sql` stores watch time and builds the numbers behind the graphs (`my_stats`, `child_stats`, `teacher_stats`). It is already applied to the live database.
-- `assets/js/dash.js`, `assets/js/sample.js`, `assets/css/dash.css` and `assets/css/btn.css` are shared with the student site. Edit them there, then copy them here.
+- The look is shared with the student site: same colours, fonts, buttons, menu, light and dark button and sound button. Edit those files there, then run `sh scripts/sync-look.sh ../nexlyr-for-students` here.
 
 ## Paper checker (January 2027)
 1. Run `supabase/migrations/20270101000011_paper_checker.sql` in the SQL editor. Papers now land under **Papers** and are marked by hand.

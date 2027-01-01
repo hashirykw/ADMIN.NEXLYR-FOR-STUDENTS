@@ -6,7 +6,6 @@
   const planName = (id) => ((N.D.plans || []).find((p) => p.id === id) || { name: id || "—" }).name;
 
   async function subjects() { if (!live) return N.D.subjects; if (!N._subs) N._subs = must(await db.from("subjects").select("*").order("level", { ascending: false }).order("sort")); N.subjects = N._subs; return N._subs; }
-  async function teachersLite() { if (!live) return P.teachers.map((t) => ({ id: t.id, name: t.name })); return must(await db.from("teachers").select("id, display_name").order("display_name")).map((t) => ({ id: t.id, name: t.display_name })); }
 
   // ───────── payments ─────────
   async function payments(el) {
@@ -15,13 +14,13 @@
     async function load() {
       let rows;
       if (live) {
-        rows = must(await db.from("payments").select("*, student:profiles!payments_student_id_fkey(full_name, code, phone), teacher:teachers(display_name)").eq("status", status).order("created_at", { ascending: status === "pending" }).limit(300))
-          .map((p) => ({ ...p, who: p.student ? p.student.full_name : p.teacher ? p.teacher.display_name : "—", code: p.student ? p.student.code : "Teacher", phone: p.student && p.student.phone }));
+        rows = must(await db.from("payments").select("*, student:profiles!payments_student_id_fkey(full_name, code, phone)").eq("kind", "plan").eq("status", status).order("created_at", { ascending: status === "pending" }).limit(300))
+          .map((p) => ({ ...p, who: p.student ? p.student.full_name : "—", code: p.student ? p.student.code : "", phone: p.student && p.student.phone }));
       } else rows = P.payments.filter((p) => p.status === status);
       $("#payT").innerHTML = table([
         { h: "Sent", v: (p) => `<span title="${esc(date(p.created_at))}">${esc(ago(p.created_at))}</span>` },
         { h: "From", v: (p) => `<div class="cell-main"><b>${esc(p.who)}</b><small class="mono">${esc(p.code)}</small></div>` },
-        { h: "For", v: (p) => p.kind === "plan" ? p.exam_date || p.plan_id === "season" ? `${esc(planName(p.plan_id))}<br><small class="muted">until ${esc(p.exam_date ? date(p.exam_date) : "no date")}</small>` : `${esc(planName(p.plan_id))} × ${p.months}` : "Teacher invoice" },
+        { h: "For", v: (p) => p.exam_date || p.plan_id === "season" ? `${esc(planName(p.plan_id))}<br><small class="muted">until ${esc(p.exam_date ? date(p.exam_date) : "no date")}</small>` : `${esc(planName(p.plan_id))} × ${p.months}` },
         { h: "Amount", v: (p) => `<b class="num">${esc(rs(p.amount_pkr))}</b>` },
         { h: "Method", v: (p) => `${esc(p.method || "—")}${p.reference ? `<br><small class="mono muted">${esc(p.reference)}</small>` : ""}` },
         { h: "", cls: "acts-cell", v: (p) => `<div class="acts">${p.slip_path || !live ? `<button class="btn btn-line btn-sm" data-slip="${p.id}">Slip</button>` : ""}${p.status === "pending" ? `<button class="btn btn-primary btn-sm" data-ok="${p.id}">Approve</button><button class="btn btn-ghost btn-sm" data-no="${p.id}">Reject</button>` : pill(p.status)}</div>` }
@@ -39,7 +38,7 @@
         }
         if (e.target.dataset.ok) {
           btn(e.target, "loading");
-          try { if (live) must(await db.rpc("review_payment", { p_id: id, p_approve: true })); else p.status = "approved"; toast(p.kind === "plan" ? `${p.who}'s ${planName(p.plan_id)} plan is active.` : "Invoice marked paid."); load(); N.refreshCounts(); }
+          try { if (live) must(await db.rpc("review_payment", { p_id: id, p_approve: true })); else p.status = "approved"; toast(`${p.who}'s ${planName(p.plan_id)} plan is active.`); load(); N.refreshCounts(); }
           catch (er) { btn(e.target, "error", 1500); toast(er.message); }
           return;
         }
@@ -52,7 +51,7 @@
   }
 
   // ───────── students ─────────
-  async function students(el) {
+  async function students(el, params) {
     el.innerHTML = `<div class="bar"><input class="input" id="sq" type="search" placeholder="Search name, email, phone or NX- code"><span class="muted" id="sc"></span></div><div id="sT"></div>`;
     let rows = [];
     async function load() {
@@ -61,13 +60,14 @@
       $("#sc").textContent = rows.length + " shown";
       $("#sT").innerHTML = table([
         { h: "Student", v: (s) => `<div class="cell-main"><b>${esc(s.name)}</b><small><span class="mono">${esc(s.code)}</span> · ${esc(s.email)}</small></div>` },
-        { h: "Plan", v: (s) => `${esc(s.plan)}${s.ends_at ? `<br><small class="muted">until ${esc(short(s.ends_at))}</small>` : ""}${s.teacher ? `<br><small class="muted">${esc(s.teacher)}</small>` : ""}` },
-        { h: "Checks", v: (s) => `<span class="num">${s.checks_month}</span>` },
-        { h: "Country", v: (s) => esc(s.country) },
+        { h: "Plan", v: (s) => `${esc(s.plan)}${s.ends_at ? `<br><small class="muted">until ${esc(short(s.ends_at))}</small>` : ""}` },
+        { h: "Papers", v: (s) => `<span class="num">${s.checks_month}</span>` },
+        { h: "Level", v: (s) => esc({ O: "O Level", A: "A Level", Both: "O and A" }[s.level] || s.level || "—") }, { h: "Country", v: (s) => esc(s.country) },
         { h: "Joined", v: (s) => esc(short(s.created_at)) },
         { h: "", cls: "acts-cell", v: (s) => `<div class="acts">${s.status !== "active" ? pill("suspended") : ""}${N.unconf[s.id] ? pill("pending", "email not confirmed") : ""}<button class="btn btn-line btn-sm" data-s="${s.id}">Manage</button></div>` }
       ], rows, q ? "No students match." : "No students yet. They show up here the moment they sign up.");
     }
+    if (params && params.q) $("#sq").value = params.q;
     let t; $("#sq").addEventListener("input", () => { clearTimeout(t); t = setTimeout(load, 250); });
     $("#sT").addEventListener("click", (e) => { const id = e.target.dataset.s; if (id) manageStudent(rows.find((x) => x.id === id), load); });
     load();
@@ -75,7 +75,8 @@
   function manageStudent(s, reload) {
     const body = modal(s.name, `${s.code} · ${s.email} · ${s.phone || "no phone"}`, `
       <div class="stack">
-        <div class="row"><a class="btn btn-line btn-sm" target="_blank" rel="noopener" href="${esc(wa(s.phone, "Hi " + s.name + ", this is YourExaminer. "))}">WhatsApp</a><a class="btn btn-line btn-sm" href="#checks?student=${esc(s.id)}">Their checks</a></div>
+        <div class="row"><a class="btn btn-line btn-sm" target="_blank" rel="noopener" href="${esc(wa(s.phone, "Hi " + s.name + ", this is YourExaminer. "))}">WhatsApp</a><a class="btn btn-line btn-sm" href="#checks?student=${esc(s.id)}">Their papers</a><a class="btn btn-line btn-sm" href="#assignments?student=${esc(s.code)}">Set them work</a></div>
+        <p class="muted">${s.friends ? `Brought ${s.friends} friend${s.friends > 1 ? "s" : ""}.` : "No friends brought in yet."} ${s.parents ? `${s.parents} parent${s.parents > 1 ? "s" : ""} connected.` : "No parent connected."}</p>
         <hr class="divider">
         <h3>Give a plan by hand</h3>
         <form class="form" id="gp"><div class="grid-2"><div class="field"><label for="gpPlan">Plan</label><select class="select" id="gpPlan" name="plan"><option value="student">Student</option><option value="pro">Pro</option><option value="season">Exam season pass</option></select></div><div class="field"><label for="gpDays">Days</label><input class="input" id="gpDays" name="days" type="number" value="30" min="1" max="400"></div></div><button class="btn btn-primary btn-sm" type="submit">Add plan</button></form>
@@ -101,105 +102,9 @@
       <p class="hint">Shown once. Send it now; it isn't stored anywhere you can see again.</p>`;
   }
 
-  // ───────── teachers ─────────
-  async function teachers(el) {
-    el.innerHTML = `<section><div class="bar"><h2>Applications</h2></div><div id="aT"></div></section>
-      <section><div class="bar"><h2>Teachers</h2><button class="btn btn-primary btn-sm" id="newT">Add a teacher</button></div><div id="tT"></div></section>`;
-    async function load() {
-      const apps = live ? must(await db.from("teacher_applications").select("*").eq("status", "pending").order("created_at")) : P.applications.filter((a) => a.status === "pending");
-      $("#aT").innerHTML = table([
-        { h: "Applicant", v: (a) => `<div class="cell-main"><b>${esc(a.full_name)}</b><small>${esc(a.email)} · ${esc(a.phone)}</small></div>` },
-        { h: "Teaches", v: (a) => `${esc((a.levels || []).join(" + "))} · ${esc((a.subjects || []).join(", "))}` },
-        { h: "Experience", v: (a) => `${esc(a.experience || "—")}<br><small class="muted">${esc(a.students || "")} students · ${esc(a.city || "")}</small>` },
-        { h: "Sent", v: (a) => esc(ago(a.created_at)) },
-        { h: "", cls: "acts-cell", v: (a) => `<div class="acts"><button class="btn btn-primary btn-sm" data-ap="${a.id}">Approve</button><button class="btn btn-ghost btn-sm" data-rj="${a.id}">Reject</button></div>` }
-      ], apps, "No applications waiting.");
-      const ts = live ? must(await db.rpc("admin_teachers")) : P.teachers;
-      $("#tT").innerHTML = table([
-        { h: "Teacher", v: (t) => `<div class="cell-main"><b>${esc(t.name)}</b><small><span class="mono">${esc(t.code)}</span> · ${esc(t.email)}</small></div>` },
-        { h: "Class code", v: (t) => `<span class="code">${esc(t.class_code)}</span>` },
-        { h: "Students", v: (t) => `<span class="num">${t.students}</span>` },
-        { h: "Rate", v: (t) => `${esc(rs(t.rate))}<br><small class="muted">${t.checks_per_student} checks each</small>` },
-        { h: "Billing", v: (t) => `${pill(t.billing_status)}${t.unpaid ? `<br><small class="muted">${esc(rs(t.unpaid))} unpaid</small>` : ""}` },
-        { h: "", cls: "acts-cell", v: (t) => `<div class="acts">${t.verified ? pill("active", "Verified") : ""}<button class="btn btn-line btn-sm" data-ed="${t.id}">Edit</button></div>` }
-      ], ts, "No teachers yet.");
-      $("#aT").onclick = async (e) => {
-        const ap = +e.target.dataset.ap, rj = +e.target.dataset.rj; const a = apps.find((x) => x.id === (ap || rj)); if (!a) return;
-        if (rj) { btn(e.target, "loading"); await fn("reject_teacher", { application_id: rj }); toast("Application rejected."); load(); N.refreshCounts(); return; }
-        modal(`Approve ${a.full_name}`, "Creates their teacher login, class code and public page.", formHtml([
-          { name: "rate", label: "Rs per student, per month", type: "number", value: 500, min: 0 }, { name: "checks", label: "Papers per student, per month", type: "number", value: 20, min: 0, max: 500 }], "Approve and create login"));
-        onForm(async (d) => {
-          const r = await fn("approve_teacher", { application_id: a.id, rate: +d.rate, checks: +d.checks });
-          showTeacherCred(a.full_name, a.phone, r); load(); N.refreshCounts(); return false;
-        });
-      };
-      $("#tT").onclick = (e) => { const id = e.target.dataset.ed; if (id) editTeacher(ts.find((x) => x.id === id), load); };
-    }
-    $("#newT").addEventListener("click", async () => {
-      const subs = await subjects();
-      modal("Add a teacher", "For teachers you've agreed with directly. They get a login straight away.", formHtml([
-        { name: "name", label: "Name", required: true, placeholder: "Sir Ahmed Khan" }, { name: "email", label: "Email", type: "email", required: true },
-        { name: "phone", label: "WhatsApp" }, { name: "city", label: "City" },
-        { name: "subjects", label: "Subject codes", hint: "comma separated", placeholder: "5054, 9702", full: true },
-        { name: "rate", label: "Rs per student", type: "number", value: 500 }, { name: "checks", label: "Checks per student", type: "number", value: 20 }], "Create teacher login"));
-      onForm(async (d) => {
-        const codes = d.subjects.split(/[,\s]+/).filter((c) => subs.some((s) => s.code === c));
-        const r = await fn("create_teacher", { name: d.name, email: d.email, phone: d.phone, city: d.city, subjects: codes, rate: +d.rate, checks: +d.checks });
-        showTeacherCred(d.name, d.phone, r); load(); return false;
-      });
-    });
-    load();
-  }
-  function showTeacherCred(name, phone, r) {
-    const msg = `Welcome to YourExaminer, ${name}.\n\nTeacher panel: ${location.origin}\nEmail: ${r.email}\nPassword: ${r.password}\n\nYour class code: ${r.class_code}\nStudents join at ${N.C.STUDENT_SITE}/join?class=${r.class_code}\nYour public page: ${N.C.STUDENT_SITE}/teachers?t=${r.slug}`;
-    modal(`${name} is set up`, "Send these details now.", `<div class="cred"><div><span>Login email</span><b>${esc(r.email)}</b></div><div><span>Password</span><b>${esc(r.password)}</b></div><div><span>Teacher ID</span><b>${esc(r.code)}</b></div><div><span>Class code</span><b>${esc(r.class_code)}</b></div><div><span>Public page</span><b>/teachers?t=${esc(r.slug)}</b></div></div>` + credBox({}, phone, msg).replace('<div class="cred" style="margin-top:16px"></div>', ""));
-  }
-  function editTeacher(t, reload) {
-    modal(t.name, `${t.code} · class code ${t.class_code}`, formHtml([
-      { name: "rate", label: "Rs per student / month", type: "number", value: t.rate, min: 0 }, { name: "checks", label: "Checks per student / month", type: "number", value: t.checks_per_student, min: 0 },
-      { name: "billing_status", label: "Billing", type: "select", value: t.billing_status, options: [["active", "Active"], ["overdue", "Overdue (class paused)"], ["paused", "Paused"]] },
-      { name: "verified", label: "Verified badge", type: "switch", value: t.verified }, { name: "is_public", label: "Public page on", type: "switch", value: t.is_public }], "Save teacher")
-      + `<div class="row" style="margin-top:16px"><button class="btn btn-line btn-sm" id="trp">Reset password</button><button class="btn btn-ghost btn-sm" id="tsus">${t.status === "active" ? "Suspend login" : "Re-activate login"}</button><button class="btn btn-line btn-sm" id="tset">Bill setup fee</button><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${esc(N.C.STUDENT_SITE)}/t/${esc(t.slug)}">Public page</a></div><div id="tout"></div>`);
-    $("#tset").onclick = () => { modal(`Setup fee for ${t.name}`, "Billed once. It shows in their billing page straight away.", formHtml([{ name: "amount", label: "Amount in Rs", type: "number", min: 1, required: true }], "Send the setup invoice")); onForm(async (d) => { const n = Math.round(+d.amount); if (!(n > 0)) throw new Error("Type an amount."); if (live) { const { error } = await db.rpc("bill_setup", { p_teacher: t.id, p_amount: n }); if (error) throw new Error(/already/.test(error.message) ? "This teacher has already been billed for setup." : "That didn't save. Try again."); } else P.invoices.unshift({ id: Date.now(), teacher: t.name, teacher_id: t.id, month: new Date().toISOString().slice(0, 10), students: 0, rate: 0, amount_pkr: n, status: "unpaid", kind: "setup" }); toast(`Setup invoice sent: ${rs(n)}.`); reload(); }); };
-    onForm(async (d) => {
-      const row = { rate_per_student: +d.rate, checks_per_student: +d.checks, billing_status: d.billing_status, verified: d.verified, is_public: d.is_public };
-      if (live) must(await db.from("teachers").update(row).eq("id", t.id)); else Object.assign(t, { rate: row.rate_per_student, checks_per_student: row.checks_per_student, billing_status: row.billing_status, verified: row.verified, is_public: row.is_public });
-      toast("Teacher saved."); reload();
-    });
-    $("#trp").onclick = async (e) => { btn(e.target, "loading"); try { const r = await fn("reset_password", { user_id: t.id }); btn(e.target, null); $("#tout").innerHTML = credBox({ Email: t.email, "New password": r.password }, t.phone, `Your YourExaminer teacher panel password was reset.\nEmail: ${t.email}\nPassword: ${r.password}\n${location.origin}`); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } };
-    $("#tsus").onclick = async (e) => { btn(e.target, "loading"); try { await fn("set_status", { user_id: t.id, status: t.status === "active" ? "suspended" : "active" }); close(); toast("Done."); reload(); } catch (er) { btn(e.target, "error", 1500); toast(er.message); } };
-  }
-
-  // ───────── billing ─────────
-  async function billing(el) {
-    const m = new Date(); m.setDate(1); m.setMonth(m.getMonth() - 1);
-    el.innerHTML = `<div class="note note-accent"><span>On the 1st of each month, bill teachers for last month: students in their class during that month × their rate. Re-running a month only adds teachers that weren't billed yet.</span></div>
-      <div class="bar"><div class="row"><label class="sr" for="bm">Month</label><input class="input" id="bm" type="month" value="${m.toISOString().slice(0, 7)}" style="min-width:0"><button class="btn btn-primary" id="gen">Create invoices for this month</button></div></div><div id="iT"></div>`;
-    async function load() {
-      const rows = live ? must(await db.from("invoices").select("*, teachers(display_name)").order("month", { ascending: false }).order("created_at", { ascending: false }).limit(300)).map((i) => ({ ...i, teacher: i.teachers && i.teachers.display_name })) : P.invoices;
-      $("#iT").innerHTML = table([
-        { h: "Month", v: (i) => esc(date(i.month, { month: "long", year: "numeric" })) }, { h: "Teacher", v: (i) => `<b>${esc(i.teacher)}</b>` },
-        { h: "Students × rate", v: (i) => i.kind === "setup" ? "Setup fee" : `<span class="num">${i.students} × ${esc(rs(i.rate))}</span>` }, { h: "Amount", v: (i) => `<b class="num">${esc(rs(i.amount_pkr))}</b>` },
-        { h: "Status", v: (i) => pill(i.status) },
-        { h: "", cls: "acts-cell", v: (i) => i.status === "unpaid" ? `<div class="acts"><button class="btn btn-line btn-sm" data-paid="${i.id}">Mark paid</button><button class="btn btn-ghost btn-sm" data-waive="${i.id}">Waive</button></div>` : "" }
-      ], rows, "No invoices yet.");
-      $("#iT").onclick = async (e) => {
-        const id = +(e.target.dataset.paid || e.target.dataset.waive); if (!id) return; const st = e.target.dataset.paid ? "paid" : "waived";
-        if (live) must(await db.from("invoices").update({ status: st }).eq("id", id)); else P.invoices.find((x) => x.id === id).status = st;
-        toast(st === "paid" ? "Marked paid." : "Invoice waived."); load();
-      };
-    }
-    $("#gen").addEventListener("click", async (e) => {
-      btn(e.target, "loading");
-      try { const n = live ? must(await db.rpc("generate_invoices", { p_month: $("#bm").value + "-01" })) : 0; btn(e.target, "success", 1500); toast(n ? `${n} invoice${n > 1 ? "s" : ""} created and sent to teachers.` : "No new invoices: every teacher with students is already billed for that month."); load(); }
-      catch (er) { btn(e.target, "error", 1500); toast(er.message); }
-    });
-    load();
-  }
-
   // ───────── checks ─────────
   async function checks(el, params) {
-    el.innerHTML = `<div class="bar"><div class="filters-row"><select class="select" id="cs"><option value="wait">To mark</option><option value="">All papers</option><option value="class">Teacher classes</option><option value="plan">Paid plans</option><option value="guest">Free checker, no account</option><option value="free">Free plan</option><option value="failed">Failed</option></select></div><span class="muted" id="cc"></span></div><div id="cT"></div>`;
+    el.innerHTML = `<div class="bar"><div class="filters-row"><select class="select" id="cs"><option value="wait">To mark</option><option value="">All papers</option><option value="plan">Paid plans</option><option value="guest">Free checker, no account</option><option value="free">Free plan</option><option value="failed">Failed</option></select></div><span class="muted" id="cc"></span></div><div id="cT"></div>`;
     async function load() {
       const f = $("#cs").value;
       let rows;
@@ -262,21 +167,18 @@
     });
   }
 
-  // ───────── notes & lectures (admin and teacher share these) ─────────
-  async function notesView(el, opts = {}) {
-    const mine = opts.teacher;
-    el.innerHTML = `<div class="bar"><p class="muted">${mine ? "Your notes appear on your public page and in the notes library." : "All notes on the platform. Upload YourExaminer's own, or on behalf of a teacher."}</p><button class="btn btn-primary btn-sm" id="nn">Upload a note</button></div><div id="nT"></div>`;
+  // ───────── notes ─────────
+  async function notes(el) {
+    el.innerHTML = `<div class="bar"><p class="muted">PDF notes you add here show in the notes page and in every student's portal.</p><button class="btn btn-primary btn-sm" id="nn">Upload a note</button></div><div id="nT"></div>`;
     const subs = await subjects();
     async function load() {
-      let rows = live ? must(await (mine ? db.from("notes").select("*").eq("teacher_id", N.me.id) : db.from("notes").select("*, teachers(display_name)")).order("created_at", { ascending: false })) : P.notes.filter((n) => !mine || n.teacher_id === "t-0001");
-      rows = rows.map((n) => ({ ...n, teacher: n.teachers ? n.teachers.display_name : n.teacher || "YourExaminer" }));
+      const rows = live ? must(await db.from("notes").select("*").order("created_at", { ascending: false })) : P.notes;
       $("#nT").innerHTML = table([
         { h: "Note", v: (n) => `<div class="cell-main"><b>${esc(n.title)}</b><small>${esc(subName(n.subject_id))}${n.topic ? " · " + esc(n.topic) : ""}</small></div>` },
-        ...(mine ? [] : [{ h: "Teacher", v: (n) => esc(n.teacher_id ? n.teacher : "YourExaminer") }]),
-        { h: "Who can read", v: (n) => n.visibility === "members" ? pill("pending", "Members") : pill("active", "Everyone") },
+        { h: "Who can read", v: (n) => n.visibility === "members" ? pill("pending", "Paid plans") : pill("active", "Everyone") },
         { h: "Views", v: (n) => `<span class="num">${n.views || 0}</span>` }, { h: "Added", v: (n) => esc(short(n.created_at)) },
         { h: "", cls: "acts-cell", v: (n) => `<div class="acts"><button class="btn btn-line btn-sm" data-pub="${n.id}">${n.published ? "Hide" : "Publish"}</button><button class="btn btn-ghost btn-sm" data-del="${n.id}">Delete</button></div>` }
-      ], rows, mine ? "You haven't uploaded notes yet." : "No notes yet.");
+      ], rows, "No PDF notes yet. The one-page notes on the site are separate and already live.");
       $("#nT").onclick = async (e) => {
         const pub = +e.target.dataset.pub, del = +e.target.dataset.del, n = rows.find((x) => x.id === (pub || del)); if (!n) return;
         if (pub) { if (live) must(await db.from("notes").update({ published: !n.published }).eq("id", n.id)); else P.notes.find((x) => x.id === n.id).published = !n.published; toast(n.published ? "Hidden from students." : "Published."); load(); return; }
@@ -289,89 +191,47 @@
       };
     }
     $("#nn").addEventListener("click", async () => {
-      const ts = mine ? [] : await teachersLite();
       modal("Upload a note", "PDF up to 30 MB. Students read it page by page in the browser.", formHtml([
         { name: "title", label: "Title", required: true, full: true }, { name: "subject_id", label: "Subject", type: "select", options: subs.map((s) => [s.id, `${s.level} · ${s.name} ${s.code}`]) },
         { name: "topic", label: "Topic", placeholder: "Electricity" },
-        ...(mine ? [] : [{ name: "teacher_id", label: "Shown as", type: "select", options: [["", "Nexlyr Solutions"], ...ts.map((t) => [t.id, t.name])] }]),
-        { name: "visibility", label: "Who can read it", type: "select", options: [["public", "Everyone (free)"], ["members", "Members only (paid plans and the teacher's class)"]] },
+        { name: "visibility", label: "Who can read it", type: "select", options: [["public", "Everyone (free)"], ["members", "Paid plans only"]] },
         { name: "summary", label: "One-line summary", full: true }, { name: "file", label: "PDF file", type: "file", accept: "application/pdf", required: true, full: true }], "Upload note"));
       onForm(async (d, form) => {
         const file = form.file.files[0]; if (file.type !== "application/pdf") throw new Error("Choose a PDF file.");
         if (file.size > 30 * 1024 * 1024) throw new Error("That PDF is over 30 MB. Compress it first.");
-        const owner = mine ? N.me.id : d.teacher_id || null, bucket = d.visibility === "members" ? "members-notes" : "notes";
+        const bucket = d.visibility === "members" ? "members-notes" : "notes";
         let pages = null; try { const txt = await file.slice(0, Math.min(file.size, 4e6)).text(); const m = txt.match(/\/Type\s*\/Page[^s]/g); pages = m ? m.length : null; } catch (er) {}
         if (live) {
-          const path = `${owner || "nexlyr"}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, "-").slice(-60)}`;
+          const path = `nexlyr/${Date.now()}-${file.name.replace(/[^\w.-]+/g, "-").slice(-60)}`;
           const up = await db.storage.from(bucket).upload(path, file, { contentType: "application/pdf" }); if (up.error) throw new Error("Upload failed: " + up.error.message);
-          must(await db.from("notes").insert({ teacher_id: owner, subject_id: +d.subject_id, title: d.title.trim(), topic: d.topic.trim() || null, summary: d.summary.trim() || null, file_path: path, visibility: d.visibility, pages, size_kb: Math.round(file.size / 1024) }));
-        } else P.notes.unshift({ id: Date.now(), title: d.title, topic: d.topic, subject_id: +d.subject_id, visibility: d.visibility, teacher_id: owner, published: true, views: 0, created_at: new Date().toISOString() });
+          must(await db.from("notes").insert({ subject_id: +d.subject_id, title: d.title.trim(), topic: d.topic.trim() || null, summary: d.summary.trim() || null, file_path: path, visibility: d.visibility, pages, size_kb: Math.round(file.size / 1024) }));
+        } else P.notes.unshift({ id: Date.now(), title: d.title, topic: d.topic, subject_id: +d.subject_id, visibility: d.visibility, published: true, views: 0, created_at: new Date().toISOString() });
         toast("Note published."); load();
       });
     });
     load();
   }
-  const ytId = (s) => { const m = String(s).match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([A-Za-z0-9_-]{11})/) || String(s).match(/^([A-Za-z0-9_-]{11})$/); return m && m[1]; };
-  async function lecturesView(el, opts = {}) {
-    const mine = opts.teacher;
-    el.innerHTML = `<div class="note note-accent"><span>Upload the video to YouTube as <b>Unlisted</b>, then paste its link here. Students only ever get it through the protected player, never as a link.</span></div>
-      <div class="bar"><span></span><button class="btn btn-primary btn-sm" id="nl">Add a lecture</button></div><div id="lT"></div>`;
-    const subs = await subjects();
-    async function load() {
-      let rows = live ? must(await (mine ? db.from("lectures").select("*").eq("teacher_id", N.me.id) : db.from("lectures").select("*, teachers(display_name)")).order("created_at", { ascending: false })) : P.lectures.filter((l) => !mine || l.teacher_id === "t-0001");
-      $("#lT").innerHTML = table([
-        { h: "Lecture", v: (l) => `<div class="cell-main"><b>${esc(l.title)}</b><small>${esc(subName(l.subject_id))}${l.topic ? " · " + esc(l.topic) : ""}</small></div>` },
-        ...(mine ? [] : [{ h: "Teacher", v: (l) => esc(l.teachers ? l.teachers.display_name : l.teacher_id ? "Sample Physics Teacher" : "YourExaminer") }]),
-        { h: "Who can watch", v: (l) => l.audience === "class" ? "Teacher's class" : "Paid plans + class" }, { h: "Length", v: (l) => l.duration_min ? `<span class="num">${l.duration_min} min</span>` : "—" },
-        { h: "", cls: "acts-cell", v: (l) => `<div class="acts">${l.published ? "" : pill("paused", "Hidden")}<button class="btn btn-line btn-sm" data-pub="${l.id}">${l.published ? "Hide" : "Publish"}</button><button class="btn btn-ghost btn-sm" data-del="${l.id}">Delete</button></div>` }
-      ], rows, mine ? "No lectures yet." : "No lectures yet.");
-      $("#lT").onclick = async (e) => {
-        const pub = +e.target.dataset.pub, del = +e.target.dataset.del, l = rows.find((x) => x.id === (pub || del)); if (!l) return;
-        if (pub) { if (live) must(await db.from("lectures").update({ published: !l.published }).eq("id", l.id)); else l.published = !l.published; load(); return; }
-        let undone = false; e.target.closest("tr").style.opacity = "0.35";
-        toast("Lecture deleted.", { label: "Undo", run: () => { undone = true; load(); } });
-        setTimeout(async () => { if (undone) return; if (live) await db.from("lectures").delete().eq("id", l.id); else P.lectures = P.lectures.filter((x) => x.id !== l.id); load(); }, 6200);
-      };
-    }
-    $("#nl").addEventListener("click", async () => {
-      const ts = mine ? [] : await teachersLite();
-      modal("Add a lecture", "", formHtml([
-        { name: "title", label: "Title", required: true, full: true }, { name: "url", label: "Unlisted YouTube link", required: true, full: true, placeholder: "https://youtu.be/…", err: "Paste a YouTube link." },
-        { name: "subject_id", label: "Subject", type: "select", options: subs.map((s) => [s.id, `${s.level} · ${s.name} ${s.code}`]) }, { name: "topic", label: "Topic" },
-        ...(mine ? [] : [{ name: "teacher_id", label: "Teacher", type: "select", options: [["", "Nexlyr Solutions"], ...ts.map((t) => [t.id, t.name])] }]),
-        { name: "audience", label: "Who can watch", type: "select", options: mine ? [["class", "Only my class"], ["subscribers", "My class and paid-plan students"]] : [["subscribers", "Paid plans and the teacher's class"], ["class", "Only the teacher's class"]] },
-        { name: "duration_min", label: "Length in minutes", type: "number", min: 1 }], "Add lecture"));
-      onForm(async (d) => {
-        const id = ytId(d.url); if (!id) throw new Error("That doesn't look like a YouTube link.");
-        const row = { title: d.title.trim(), youtube_id: id, subject_id: +d.subject_id, topic: d.topic.trim() || null, audience: d.audience, duration_min: +d.duration_min || null, teacher_id: mine ? N.me.id : d.teacher_id || null };
-        if (live) must(await db.from("lectures").insert(row)); else P.lectures.unshift({ ...row, id: Date.now(), published: true, created_at: new Date().toISOString() });
-        toast("Lecture added."); load();
-      });
-    });
-    load();
-  }
-
   // ───────── plans & subjects ─────────
   async function plans(el) {
-    const rows = live ? must(await db.from("plans").select("*").order("sort")) : N.D.plans;
-    el.innerHTML = `<p class="muted">Prices, limits and features shown on the student site. Changes apply to new checks straight away.</p>` + table([
+    const rows = live ? must(await db.from("plans").select("*").eq("audience", "student").order("sort")) : N.D.plans;
+    el.innerHTML = `<p class="muted">The plan cards, sign-up and the student portal read these straight away. Prices written inside the questions, the guides and the parents page are text, so ask Claude to change those too.</p>` + table([
       { h: "Plan", v: (p) => `<div class="cell-main"><b>${esc(p.name)}</b><small>${esc(p.tagline || "")}</small></div>` },
       { h: "Price", v: (p) => `<b class="num">${esc(rs(p.price_pkr))}</b><br><small class="muted">${esc(p.price_note || "")}</small>` },
-      { h: "Papers", v: (p) => `<span class="num">${p.checks_per_month}${p.whole_period ? " in all" : p.audience === "teacher" ? "" : " a month"}${p.audience === "teacher" ? " each" : ""}</span>` },
+      { h: "Papers", v: (p) => `<span class="num">${p.checks_per_month}${p.whole_period ? " in all" : " a month"}</span>` },
       { h: "Longest", v: (p) => p.max_marks_per_check ? `${p.max_marks_per_check} marks` : "Any" },
       { h: "", cls: "acts-cell", v: (p) => `<button class="btn btn-line btn-sm" data-p="${esc(p.id)}">Edit</button>` }], rows);
     el.onclick = (e) => {
       const p = rows.find((x) => x.id === e.target.dataset.p); if (!p) return;
-      modal(`Edit ${p.name}`, p.audience === "teacher" ? "New teachers get this rate and check limit; change existing teachers on their page." : "", formHtml([
+      modal(`Edit ${p.name}`, "", formHtml([
         { name: "name", label: "Name", value: p.name, required: true }, { name: "tagline", label: "Tagline", value: p.tagline },
         { name: "price_pkr", label: "Price (Rs)", type: "number", value: p.price_pkr, min: 0 }, { name: "price_note", label: "Price note", value: p.price_note },
         { name: "checks_per_month", label: "Papers a month", type: "number", value: p.checks_per_month, min: 0 }, { name: "deep_per_month", label: "Of those, Balanced or Deep", type: "number", value: p.deep_per_month || 0, min: 0 }, { name: "cap_pkr", label: "Most to spend on one student a month (Rs, private)", type: "number", value: p.cap_pkr || "", hint: "empty = no limit" }, { name: "max_marks_per_check", label: "Longest question (marks)", type: "number", value: p.max_marks_per_check || "", hint: "empty = any" },
-        { name: "lectures", label: "Recorded lectures", type: "switch", value: p.lectures }, { name: "photo_answers", label: "Photo answers", type: "switch", value: p.photo_answers },
-        { name: "members_notes", label: "Members-only notes", type: "switch", value: p.members_notes }, { name: "active", label: "Shown on the site", type: "switch", value: p.active !== false },
+        { name: "photo_answers", label: "Photo answers", type: "switch", value: p.photo_answers },
+        { name: "members_notes", label: "Paid-only notes", type: "switch", value: p.members_notes }, { name: "active", label: "Shown on the site", type: "switch", value: p.active !== false },
         { name: "features", label: "Feature lines, one per line", type: "textarea", value: (p.features || []).join("\n"), full: true, rows: 6 }], "Save plan"));
       onForm(async (d) => {
         const row = { name: d.name.trim(), tagline: d.tagline, price_pkr: +d.price_pkr, price_note: d.price_note, checks_per_month: +d.checks_per_month, deep_per_month: +d.deep_per_month || 0, cap_pkr: d.cap_pkr ? +d.cap_pkr : null, max_marks_per_check: d.max_marks_per_check ? +d.max_marks_per_check : null,
-          lectures: d.lectures, photo_answers: d.photo_answers, members_notes: d.members_notes, active: d.active, features: d.features.split("\n").map((s) => s.trim()).filter(Boolean) };
+          photo_answers: d.photo_answers, members_notes: d.members_notes, active: d.active, features: d.features.split("\n").map((s) => s.trim()).filter(Boolean) };
         if (live) must(await db.from("plans").update(row).eq("id", p.id)); else Object.assign(p, row);
         toast("Plan saved."); plans(el);
       });
@@ -434,9 +294,9 @@
     });
   }
 
-  // ───────── settings: payment accounts, contact, announcements, admins ─────────
+  // ───────── settings: payment accounts, announcements, admins ─────────
   async function settings(el) {
-    const s = live ? must(await db.from("settings").select("payment_accounts, whatsapp, support_email").eq("id", 1).single()) : P.settings;
+    const s = live ? must(await db.from("settings").select("payment_accounts").eq("id", 1).single()) : P.settings;
     let accts = (s.payment_accounts || []).slice();
     const row = (a, i) => `<div class="acct-row" data-i="${i}">
       <select class="select" data-k="method" aria-label="Method">${["Bank transfer", "JazzCash", "Easypaisa", "Raast", "Card / abroad"].map((m) => `<option ${a.method === m ? "selected" : ""}>${m}</option>`).join("")}</select>
@@ -448,12 +308,10 @@
     el.innerHTML = `
       <section class="panel stack"><h2>Payment accounts</h2><p class="muted">Shown on the plans page, sign-up and the student billing tab.</p>
         <div class="accts-edit" id="accts"></div><div class="row"><button class="btn btn-line btn-sm" id="addA" type="button">Add an account</button><button class="btn btn-primary btn-sm" id="saveA" type="button">Save accounts</button></div></section>
-      <section class="panel stack"><h2>Contact</h2>
-        <form class="form" id="ctF"><div class="grid-2"><div class="field"><label for="ctW">WhatsApp shown to students</label><input class="input" id="ctW" name="w" value="${esc(s.whatsapp)}"></div><div class="field"><label for="ctE">Support email</label><input class="input" id="ctE" name="e" type="email" value="${esc(s.support_email)}"></div></div><button class="btn btn-primary btn-sm" type="submit">Save contact</button></form></section>
-      <section class="panel stack"><h2>Announcement</h2><p class="muted">Lands in the notification bell of everyone you choose.</p>
-        <form class="form" id="anF"><div class="grid-2"><div class="field"><label for="anTo">Send to</label><select class="select" id="anTo" name="to"><option value="student">All students</option><option value="teacher">All teachers</option><option value="all">Everyone</option></select></div><div class="field"><label for="anT">Title</label><input class="input" id="anT" name="t" required maxlength="120"></div></div>
+      <section class="panel stack"><h2>Announcement</h2><p class="muted">Shows under Updates in the student portal and on the parent page.</p>
+        <form class="form" id="anF"><div class="grid-2"><div class="field"><label for="anTo">Send to</label><select class="select" id="anTo" name="to"><option value="student">All students</option><option value="parent">All parents</option><option value="all">Everyone</option></select></div><div class="field"><label for="anT">Title</label><input class="input" id="anT" name="t" required maxlength="120"></div></div>
         <div class="field"><label for="anB">Message</label><textarea class="textarea" id="anB" name="b" rows="3" maxlength="600"></textarea></div><button class="btn btn-primary btn-sm" type="submit">Send announcement</button></form></section>
-      <section class="panel stack"><h2>Admins</h2><p class="muted">Admins can approve payments, add teachers and change settings. Only add people you trust.</p><button class="btn btn-line btn-sm" id="addAdmin" type="button" style="justify-self:start">Add an admin</button></section>`;
+      <section class="panel stack"><h2>Admins</h2><p class="muted">Admins can approve payments, set work and change settings. Only add people you trust.</p><button class="btn btn-line btn-sm" id="addAdmin" type="button" style="justify-self:start">Add an admin</button></section>`;
     const paintA = () => { $("#accts").innerHTML = accts.length ? accts.map(row).join("") : `<p class="hint">No accounts yet. Students see "Account details coming soon" and a WhatsApp button.</p>`; };
     paintA();
     $("#accts").addEventListener("input", (e) => { const r = e.target.closest(".acct-row"); if (r) accts[+r.dataset.i][e.target.dataset.k] = e.target.value; });
@@ -463,7 +321,6 @@
       const clean = accts.filter((a) => a.number && a.number.trim()); btn(e.target, "loading");
       try { if (live) must(await db.from("settings").update({ payment_accounts: clean, updated_at: new Date().toISOString() }).eq("id", 1)); else P.settings.payment_accounts = clean; accts = clean; paintA(); btn(e.target, "success", 1500); } catch (er) { btn(e.target, "error", 1500); toast(er.message); }
     };
-    $("#ctF").onsubmit = async (e) => { e.preventDefault(); const b = e.target.querySelector("button"); btn(b, "loading"); try { if (live) must(await db.from("settings").update({ whatsapp: e.target.w.value, support_email: e.target.e.value }).eq("id", 1)); btn(b, "success", 1500); } catch (er) { btn(b, "error", 1500); toast(er.message); } };
     $("#anF").onsubmit = async (e) => {
       e.preventDefault(); if (!e.target.t.value.trim()) { e.target.t.closest(".field").classList.add("invalid"); return; }
       const b = e.target.querySelector("button"); btn(b, "loading");
@@ -478,8 +335,8 @@
   // ───────── leads: everyone who filled in the demo form ─────────
   async function leads(el) {
     let show = "new"; const S = [["new", "New"], ["contacted", "Contacted"], ["joined", "Joined"], ["closed", "Closed"]];
-    const sample = P.leads = P.leads || [{ id: 1, who: "parent", name: "Sample Parent", phone: "+92 300 1112223", detail: "Physics and Maths, O Level", page: "/for-parents", status: "new", created_at: new Date(Date.now() - 36e5).toISOString() }, { id: 2, who: "teacher", name: "Sample Teacher", phone: "+92 321 4445556", detail: "Chemistry 5070", page: "/", status: "new", created_at: new Date(Date.now() - 9e6).toISOString() }, { id: 3, who: "student", name: "Sample Student", phone: "+92 333 7778889", detail: "", page: "/demo", status: "contacted", created_at: new Date(Date.now() - 9e7).toISOString() }];
-    const say = { student: (n) => `Hi ${n}, this is Hashir from YourExaminer. Thanks for trying the demo. Which subjects are you sitting this session? I'll set up your free account with you.`, parent: (n) => `Hello ${n}, this is Hashir from YourExaminer. Thank you for trying the parent view. Which subjects does your child take? I'll help you both get started.`, teacher: (n) => `Hello ${n}, this is Hashir from YourExaminer. Thank you for trying the teacher panel. How many students do you teach, and in which subject? I can walk you through your own page.` };
+    const sample = P.leads = P.leads || [{ id: 1, who: "parent", name: "Sample Parent", phone: "+92 300 1112223", detail: "Physics and Maths, O Level", page: "/for-parents", status: "new", created_at: new Date(Date.now() - 36e5).toISOString() }, { id: 3, who: "student", name: "Sample Student", phone: "+92 333 7778889", detail: "", page: "/demo", status: "contacted", created_at: new Date(Date.now() - 9e7).toISOString() }];
+    const say = { student: (n) => `Hi ${n}, this is Hashir from YourExaminer. Thanks for trying the demo. Which subjects are you sitting this session? I'll set up your free account with you.`, parent: (n) => `Hello ${n}, this is Hashir from YourExaminer. Thank you for trying the parent view. Which subjects does your child take? I'll help you both get started.` };
     el.innerHTML = `<div class="bar"><div class="seg" role="tablist">${S.map(([v, l], i) => `<label><input type="radio" name="ls" value="${v}" ${i ? "" : "checked"}><span>${l}</span></label>`).join("")}</div><button class="btn btn-line btn-sm" type="button" id="ldCsv">Download as CSV</button></div><div id="ldT"></div>`;
     let rows = [];
     async function load() {
@@ -487,7 +344,7 @@
       $("#ldT").innerHTML = table([
         { h: "When", v: (r) => `<span title="${esc(date(r.created_at))}">${esc(ago(r.created_at))}</span>` }, { h: "Name", v: (r) => `<div class="cell-main"><b>${esc(r.name)}</b><small class="mono">${esc(r.phone)}</small></div>` },
         { h: "Who", v: (r) => pill(r.who, r.who[0].toUpperCase() + r.who.slice(1)) }, { h: "Said", v: (r) => esc(r.detail || "—") }, { h: "From page", v: (r) => `<small class="mono muted">${esc(r.page || "—")}</small>` },
-        { h: "", cls: "acts-cell", v: (r) => `<div class="acts"><a class="btn btn-primary btn-sm" target="_blank" rel="noopener" data-wa="${r.id}" href="${esc(wa(r.phone, say[r.who](r.name.split(" ")[0])))}">WhatsApp</a>${S.filter(([v]) => v !== r.status && v !== "new").map(([v, l]) => `<button class="btn btn-ghost btn-sm" type="button" data-id="${r.id}" data-st="${v}">${l}</button>`).join("")}</div>` }
+        { h: "", cls: "acts-cell", v: (r) => `<div class="acts"><a class="btn btn-primary btn-sm" target="_blank" rel="noopener" data-wa="${r.id}" href="${esc(wa(r.phone, (say[r.who] || say.student)(r.name.split(" ")[0])))}">WhatsApp</a>${S.filter(([v]) => v !== r.status && v !== "new").map(([v, l]) => `<button class="btn btn-ghost btn-sm" type="button" data-id="${r.id}" data-st="${v}">${l}</button>`).join("")}</div>` }
       ], rows, show === "new" ? "No new leads yet. Share the demo link and they'll land here and in the bell." : "None.");
     }
     const move = async (id, st) => { if (live) must(await db.from("leads").update({ status: st }).eq("id", id).select("id")); else sample.find((r) => r.id === id).status = st; load(); };
@@ -502,7 +359,7 @@
     const S = [["unpaid", "To pay"], ["paid", "Paid"], ["free", "Free"], ["cancelled", "Cancelled"]], demo = P.mock = P.mock || [{ id: 1, name: "Sample Student", phone: "+92 300 1112223", email: "sample@example.com", level: "O", subjects: ["Physics 5054", "Mathematics D 4024"], price_pkr: 750, status: "unpaid", created_at: new Date(Date.now() - 36e5).toISOString() }];
     const c = live ? must(await db.from("settings").select("mock_open, mock_date, mock_price_pkr").eq("id", 1).single()) : { mock_open: true, mock_date: "2027-04-10", mock_price_pkr: 750 };
     let show = "unpaid", rows = [];
-    el.innerHTML = `<form class="panel form" id="mkS"><div class="grid-2"><div class="field"><label for="mkD">The Saturday</label><input class="input" id="mkD" type="date" value="${esc(c.mock_date)}" required></div><div class="field"><label for="mkP">Fee without Pro or the season pass (Rs)</label><input class="input" id="mkP" type="number" min="0" value="${esc(c.mock_price_pkr)}" required></div></div><label class="switch"><input type="checkbox" id="mkO" ${c.mock_open ? "checked" : ""}><span>Booking is open</span></label><p class="muted">The date and fee written on the student page are text. Ask Claude to change the page too if you change them here.</p><button class="btn btn-primary btn-sm" type="submit" style="justify-self:start">Save</button></form>
+    el.innerHTML = `<form class="panel form" id="mkS"><div class="grid-2"><div class="field"><label for="mkD">The Saturday</label><input class="input" id="mkD" type="date" value="${esc(c.mock_date)}" required></div><div class="field"><label for="mkP">Fee without Pro or the season pass (Rs)</label><input class="input" id="mkP" type="number" min="0" value="${esc(c.mock_price_pkr)}" required></div></div><label class="switch"><input type="checkbox" id="mkO" ${c.mock_open ? "checked" : ""}><span>Booking is open</span></label><p class="muted">The mock exam page and the plans page read these straight away. When booking is closed, or the date has passed, the form closes by itself.</p><button class="btn btn-primary btn-sm" type="submit" style="justify-self:start">Save</button></form>
       <div class="bar" style="margin-top:18px"><div class="seg" role="tablist">${S.map(([v, l], i) => `<label><input type="radio" name="mk" value="${v}" ${i ? "" : "checked"}><span>${l}</span></label>`).join("")}</div><span class="muted" id="mkC"></span></div><div id="mkT"></div>`;
     async function load() {
       rows = live ? must(await db.from("mock_entries").select("*").eq("status", show).order("created_at", { ascending: false }).limit(1000)) : demo.filter((r) => r.status === show); $("#mkC").textContent = `${rows.length} booked`;
@@ -520,9 +377,9 @@
 
   // ───────── growth: the numbers an investor asks for ─────────
   async function growth(el) {
-    const g = live ? must(await db.rpc("admin_growth")) : { mrr_students: 9990, mrr_teachers: 12000, ai_cost_30: 2310, paying: 8, students: 64, active_7: 21, active_30: 40, parents: 6, teachers: 2, renewals: { ended: 5, renewed: 3 }, months: ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, i) => ({ m, new: 3 + i * 4, checks: 20 + i * 31, revenue: i * 4200 })) };
-    const mrr = +g.mrr_students + +g.mrr_teachers, max = (k) => Math.max(1, ...g.months.map((x) => +x[k])), ch = (t, k, f) => `<section><h2>${t}</h2><div class="chart" role="img" aria-label="${t} by month" style="height:150px">${g.months.map((x) => `<i style="height:${Math.max(2, (x[k] / max(k)) * 100)}%" title="${x.m}: ${f(x[k])}"></i>`).join("")}</div><p class="muted" style="display:flex;justify-content:space-between">${g.months.map((x) => `<span>${x.m}<br><b>${f(x[k])}</b></span>`).join("")}</p></section>`;
-    el.innerHTML = `<div class="kpis"><div class="kpi"><span>Income each month</span><b>${rs(mrr)}</b><small>${rs(g.mrr_students)} students, ${rs(g.mrr_teachers)} teachers</small></div><div class="kpi"><span>Left after AI costs</span><b>${mrr ? pct(mrr - g.ai_cost_30, mrr) + "%" : "—"}</b><small>AI cost ${rs(Math.round(g.ai_cost_30))} in 30 days</small></div><div class="kpi"><span>Students who pay</span><b>${pct(g.paying, g.students)}%</b><small>${g.paying} of ${g.students}</small></div><div class="kpi"><span>Renewed</span><b>${g.renewals.ended ? pct(g.renewals.renewed, g.renewals.ended) + "%" : "—"}</b><small>${g.renewals.renewed} of ${g.renewals.ended} plans that ended</small></div><div class="kpi"><span>Active students</span><b>${g.active_7}</b><small>this week, ${g.active_30} in 30 days</small></div><div class="kpi"><span>Teachers and parents</span><b>${g.teachers} / ${g.parents}</b><small>accounts</small></div></div>${ch("Money in", "revenue", rs)}${ch("New students", "new", String)}${ch("Answers checked", "checks", String)}`;
+    const g = live ? must(await db.rpc("admin_growth")) : { mrr_students: 9990, ai_cost_30: 2310, paying: 8, students: 64, active_7: 21, active_30: 40, parents: 6, renewals: { ended: 5, renewed: 3 }, months: ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, i) => ({ m, new: 3 + i * 4, checks: 20 + i * 31, revenue: i * 4200 })) };
+    const mrr = +g.mrr_students, max = (k) => Math.max(1, ...g.months.map((x) => +x[k])), ch = (t, k, f) => `<section><h2>${t}</h2><div class="chart" role="img" aria-label="${t} by month" style="height:150px">${g.months.map((x) => `<i style="height:${Math.max(2, (x[k] / max(k)) * 100)}%" title="${x.m}: ${f(x[k])}"></i>`).join("")}</div><p class="muted" style="display:flex;justify-content:space-between">${g.months.map((x) => `<span>${x.m}<br><b>${f(x[k])}</b></span>`).join("")}</p></section>`;
+    el.innerHTML = `<div class="kpis"><div class="kpi"><span>Income each month</span><b>${rs(mrr)}</b><small>from plans that are active now</small></div><div class="kpi"><span>Left after AI costs</span><b>${mrr ? pct(mrr - g.ai_cost_30, mrr) + "%" : "—"}</b><small>AI cost ${rs(Math.round(g.ai_cost_30))} in 30 days</small></div><div class="kpi"><span>Students who pay</span><b>${pct(g.paying, g.students)}%</b><small>${g.paying} of ${g.students}</small></div><div class="kpi"><span>Renewed</span><b>${g.renewals.ended ? pct(g.renewals.renewed, g.renewals.ended) + "%" : "—"}</b><small>${g.renewals.renewed} of ${g.renewals.ended} plans that ended</small></div><div class="kpi"><span>Active students</span><b>${g.active_7}</b><small>this week, ${g.active_30} in 30 days</small></div><div class="kpi"><span>Parents</span><b>${g.parents}</b><small>accounts</small></div></div>${ch("Money in", "revenue", rs)}${ch("New students", "new", String)}${ch("Answers checked", "checks", String)}`;
   }
 
   N.adminViews = {
@@ -531,16 +388,13 @@
     mock: { title: "Mock exam", run: mock },
     payments: { title: "Payment slips", run: payments, count: "pending_payments" },
     students: { title: "Students", run: students },
-    teachers: { title: "Teachers", run: teachers, count: "pending_teachers" },
-    billing: { title: "Teacher billing", run: billing },
     checks: { title: "Papers", run: checks },
-    notes: { title: "Notes", run: (el) => notesView(el) },
-    lectures: { title: "Lectures", run: (el) => lecturesView(el) },
+    notes: { title: "Notes", run: notes },
     plans: { title: "Plans", run: plans },
     subjects: { title: "Subjects", run: subjectsView },
     ai: { title: "Marking settings", run: ai },
     settings: { title: "Settings", run: settings }
   };
-  N.adminGroups = [["Today", ["overview", "visitors", "leads", "payments", "mock", "growth"]], ["People", ["students", "teachers", "billing"]], ["Learning", ["checks", "notes", "lectures"]], ["Setup", ["plans", "subjects", "ai", "settings"]]];
-  Object.assign(N, { notesView, lecturesView, openCheck, subjectsList: subjects, credBox });
+  N.adminGroups = [["Today", ["overview", "visitors", "leads", "payments", "mock", "growth"]], ["People", ["students", "parents"]], ["Learning", ["checks", "assignments", "notes"]], ["Setup", ["plans", "subjects", "ai", "settings"]]];
+  Object.assign(N, { openCheck, subjectsList: subjects, credBox });
 })();

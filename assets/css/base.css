@@ -30,7 +30,7 @@ p { margin: 0; text-wrap: pretty; }
 .num { font-variant-numeric: tabular-nums; }
 .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.wrap { width: min(100% - 2 * var(--space-md), var(--wrap)); margin-inline: auto; }
+.wrap { width: min(100% - 2 * clamp(16px, 4vw, 56px), var(--wrap)); margin-inline: auto; }
 .wrap-narrow { width: min(100% - 2 * var(--space-md), var(--wrap-narrow)); margin-inline: auto; }
 .section { padding-block: var(--space-3xl); }
 .section-tight { padding-block: var(--space-2xl); }

@@ -1,5 +1,5 @@
 /* Preview-mode data. Used only while assets/js/config.js has no Supabase URL. Built from the
-   database seed (subjects, plans) plus clearly labelled samples (teachers, notes, lectures, report). */
+   database seed (subjects, plans) plus clearly labelled samples (notes, report). */
 window.NX_DEMO = {
  "subjects": [
   {
@@ -187,8 +187,8 @@ window.NX_DEMO = {
    "code": "3248",
    "name": "Second Language Urdu",
    "papers": [
-    "Paper 1 · Composition",
-    "Paper 2 · Comprehension"
+    "Paper 1 · Reading and writing",
+    "Paper 2 · Grammar, writing and translation"
    ],
    "sort": 17
   },
@@ -536,155 +536,97 @@ window.NX_DEMO = {
   }
  ],
  "plans": [
- {
-  "id": "free",
-  "name": "Free",
-  "tagline": "Try it on a few answers.",
-  "audience": "student",
-  "price_pkr": 0,
-  "price_note": "forever",
-  "period_days": 30,
-  "checks_per_month": 3,
-  "max_marks_per_check": null,
-  "lectures": false,
-  "photo_answers": false,
-  "members_notes": false,
-  "features": [
-   "3 papers checked a month",
-   "Quick marking",
-   "Typed answers",
-   "One-page notes for every subject",
-   "Examiner-style report"
-  ],
-  "sort": 1,
-  "deep_per_month": 0
- },
- {
-  "id": "student",
-  "name": "Student",
-  "tagline": "For steady weekly practice.",
-  "audience": "student",
-  "price_pkr": 2500,
-  "price_note": "per month",
-  "period_days": 30,
-  "checks_per_month": 80,
-  "max_marks_per_check": null,
-  "lectures": true,
-  "photo_answers": true,
-  "members_notes": true,
-  "features": [
-   "Up to 80 papers checked a month",
-   "About 6 pages a paper",
-   "25 of them at Balanced or Deep",
-   "Handwriting, photos and PDFs",
-   "Mistake book and progress",
-   "Recorded lectures and members-only notes, as they are added"
-  ],
-  "sort": 2,
-  "deep_per_month": 25
- },
- {
-  "id": "pro",
-  "name": "Pro",
-  "tagline": "For exam season and full papers.",
-  "audience": "student",
-  "price_pkr": 5000,
-  "price_note": "per month",
-  "period_days": 30,
-  "checks_per_month": 180,
-  "max_marks_per_check": null,
-  "lectures": true,
-  "photo_answers": true,
-  "members_notes": true,
-  "features": [
-   "Up to 180 papers checked a month",
-   "125% more papers than Student",
-   "60 of them at Balanced or Deep",
-   "Handwriting, photos and PDFs",
-   "Mistake book and progress",
-   "Recorded lectures and members-only notes, as they are added"
-  ],
-  "sort": 3,
-  "deep_per_month": 60
- },
- {
-  "id": "academy",
-  "name": "Academy",
-  "tagline": "For teachers and academies.",
-  "audience": "teacher",
-  "price_pkr": 0,
-  "price_note": "contact us",
-  "period_days": 30,
-  "checks_per_month": 20,
-  "max_marks_per_check": null,
-  "lectures": true,
-  "photo_answers": true,
-  "members_notes": true,
-  "features": [
-   "Papers checked for your whole class",
-   "Notes, lectures and set work",
-   "Review and correct any mark",
-   "Class dashboard and progress"
-  ],
-  "sort": 4,
-  "deep_per_month": 10
- }
-],
- "teachers": [
   {
-   "slug": "sample-physics",
-   "name": "Sample Physics Teacher",
-   "title": "O & A Level Physics",
-   "bio": "Placeholder profile shown in preview mode. Real teachers appear here once YourExaminer adds them.",
-   "subjects": [
-    "5054",
-    "9702"
+   "id": "free",
+   "name": "Free",
+   "tagline": "Try it on a few answers.",
+   "audience": "student",
+   "price_pkr": 0,
+   "price_note": "forever",
+   "period_days": 30,
+   "checks_per_month": 3,
+   "max_marks_per_check": null,
+   "photo_answers": true,
+   "members_notes": false,
+   "features": [
+    "3 papers checked a month",
+    "Up to 4 pages a paper",
+    "Handwriting, photos and PDFs",
+    "Quick marking",
+    "Examiner-style report",
+    "One-page notes for every subject"
    ],
-   "levels": [
-    "O",
-    "A"
-   ],
-   "city": "Karachi",
-   "photo_path": null,
-   "verified": true,
-   "notes": 2,
-   "lectures": 3
+   "sort": 1,
+   "deep_per_month": 0
   },
   {
-   "slug": "sample-english",
-   "name": "Sample English Teacher",
-   "title": "O Level English Language",
-   "bio": "Placeholder profile shown in preview mode.",
-   "subjects": [
-    "1123"
+   "id": "student",
+   "name": "Student",
+   "tagline": "For steady weekly practice.",
+   "audience": "student",
+   "price_pkr": 2500,
+   "price_note": "per month",
+   "period_days": 30,
+   "checks_per_month": 80,
+   "max_marks_per_check": null,
+   "photo_answers": true,
+   "members_notes": true,
+   "features": [
+    "Up to 80 papers checked a month",
+    "About 6 pages a paper",
+    "25 of them at Balanced or Deep",
+    "Handwriting, photos and PDFs",
+    "Mistake book and progress"
    ],
-   "levels": [
-    "O"
-   ],
-   "city": "Lahore",
-   "photo_path": null,
-   "verified": false,
-   "notes": 1,
-   "lectures": 0
+   "sort": 2,
+   "deep_per_month": 25
   },
   {
-   "slug": "sample-business",
-   "name": "Sample Business Teacher",
-   "title": "O Level Business · A Level Business",
-   "bio": "Placeholder profile shown in preview mode.",
-   "subjects": [
-    "7115",
-    "9609"
+   "id": "pro",
+   "name": "Pro",
+   "tagline": "For exam season and full papers.",
+   "audience": "student",
+   "price_pkr": 5000,
+   "price_note": "per month",
+   "period_days": 30,
+   "checks_per_month": 180,
+   "max_marks_per_check": null,
+   "photo_answers": true,
+   "members_notes": true,
+   "features": [
+    "Up to 180 papers checked a month",
+    "125% more papers than Student",
+    "60 of them at Balanced or Deep",
+    "Handwriting, photos and PDFs",
+    "Mistake book and progress",
+    "Mock exam weekend included"
    ],
-   "levels": [
-    "O",
-    "A"
+   "sort": 3,
+   "deep_per_month": 60
+  },
+  {
+   "id": "season",
+   "name": "Exam season pass",
+   "tagline": "One payment until your last exam.",
+   "audience": "student",
+   "price_pkr": 9900,
+   "price_note": "until your last exam",
+   "period_days": 30,
+   "whole_period": true,
+   "checks_per_month": 500,
+   "max_marks_per_check": null,
+   "photo_answers": true,
+   "members_notes": true,
+   "features": [
+    "500 papers, use them any time",
+    "160 of them at Balanced or Deep",
+    "About 6 pages a paper",
+    "Handwriting, photos and PDFs",
+    "Mock exam weekend included",
+    "Mistake book and progress"
    ],
-   "city": "Dubai",
-   "photo_path": null,
-   "verified": false,
-   "notes": 1,
-   "lectures": 1
+   "sort": 4,
+   "deep_per_month": 160
   }
  ],
  "notes": [
@@ -692,8 +634,6 @@ window.NX_DEMO = {
    "id": 1,
    "title": "Forces and motion — summary notes",
    "topic": "Motion, forces and energy",
-   "teacher": "Sample Physics Teacher",
-   "teacher_slug": "sample-physics",
    "subject_id": 6,
    "pages": 14,
    "visibility": "public",
@@ -704,8 +644,6 @@ window.NX_DEMO = {
    "id": 2,
    "title": "Electricity: circuits and calculations",
    "topic": "Electricity and magnetism",
-   "teacher": "Sample Physics Teacher",
-   "teacher_slug": "sample-physics",
    "subject_id": 6,
    "pages": 9,
    "visibility": "members",
@@ -716,8 +654,6 @@ window.NX_DEMO = {
    "id": 3,
    "title": "Directed writing: structure and tone",
    "topic": "Paper 1 · Reading",
-   "teacher": "Sample English Teacher",
-   "teacher_slug": "sample-english",
    "subject_id": 1,
    "pages": 6,
    "visibility": "public",
@@ -728,8 +664,6 @@ window.NX_DEMO = {
    "id": 4,
    "title": "Business objectives and stakeholders",
    "topic": "Understanding business activity",
-   "teacher": "Sample Business Teacher",
-   "teacher_slug": "sample-business",
    "subject_id": 11,
    "pages": 11,
    "visibility": "public",
@@ -740,8 +674,6 @@ window.NX_DEMO = {
    "id": 5,
    "title": "Kinematics past-paper method sheet",
    "topic": "Kinematics",
-   "teacher": "Sample Physics Teacher",
-   "teacher_slug": "sample-physics",
    "subject_id": 29,
    "pages": 8,
    "visibility": "public",
@@ -749,62 +681,15 @@ window.NX_DEMO = {
    "file_path": null
   }
  ],
- "lectures": [
-  {
-   "id": 1,
-   "title": "Speed, velocity and acceleration",
-   "topic": "Motion",
-   "duration_min": 24,
-   "subject_id": 6,
-   "subject": "Physics",
-   "level": "O",
-   "teacher": "Sample Physics Teacher",
-   "teacher_slug": "sample-physics",
-   "can_play": true
-  },
-  {
-   "id": 2,
-   "title": "Newton's laws with past-paper questions",
-   "topic": "Forces",
-   "duration_min": 31,
-   "subject_id": 6,
-   "subject": "Physics",
-   "level": "O",
-   "teacher": "Sample Physics Teacher",
-   "teacher_slug": "sample-physics",
-   "can_play": true
-  },
-  {
-   "id": 3,
-   "title": "Kinematics graphs",
-   "topic": "Kinematics",
-   "duration_min": 28,
-   "subject_id": 29,
-   "subject": "Physics",
-   "level": "A",
-   "teacher": "Sample Physics Teacher",
-   "teacher_slug": "sample-physics",
-   "can_play": false
-  },
-  {
-   "id": 4,
-   "title": "Marketing mix in case studies",
-   "topic": "Marketing",
-   "duration_min": 19,
-   "subject_id": 11,
-   "subject": "Business Studies",
-   "level": "O",
-   "teacher": "Sample Business Teacher",
-   "teacher_slug": "sample-business",
-   "can_play": true
-  }
- ],
  "settings": {
   "ai_paused": false,
   "pause_message": "",
   "payment_accounts": [],
   "whatsapp": "+92 305 3687680",
-  "support_email": "nexlyr.solutions@gmail.com"
+  "support_email": "nexlyr.solutions@gmail.com",
+  "mock_date": "2027-04-10",
+  "mock_price_pkr": 750,
+  "mock_open": true
  },
  "sample": {
   "id": "sample",

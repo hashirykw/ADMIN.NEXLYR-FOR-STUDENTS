@@ -39,7 +39,7 @@ export async function caller(req: Request, db: SupabaseClient) {
   if (!p || p.status !== "active") return null;
   // getUser() has already checked the token, so its contents can be trusted. aal2 = the authenticator code was typed too.
   let aal = ""; try { aal = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal ?? ""; } catch { /* stays empty */ }
-  return { ...p, aal } as { id: string; role: "student" | "teacher" | "admin" | "parent"; code: string; full_name: string; status: string; aal: string };
+  return { ...p, aal } as { id: string; role: "student" | "admin" | "parent"; code: string; full_name: string; status: string; aal: string };
 }
 
 export async function ipHash(req: Request): Promise<string> {
@@ -87,11 +87,6 @@ export function randomPassword(): string {
   const n = crypto.getRandomValues(new Uint32Array(3));
   return `${words[n[0] % words.length]}-${words[n[1] % words.length]}-${1000 + (n[2] % 9000)}`;
 }
-export function classCode(): string {
-  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => A[b % A.length]).join("");
-}
-
 /** The last exam on a season pass: a real date, after today and within eight months. Anything else is null. */
 export function examDate(v: unknown): string | null {
   const s = String(v ?? "").trim(), t = Date.parse(s + "T00:00:00Z");
