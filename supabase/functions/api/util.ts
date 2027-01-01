@@ -89,3 +89,9 @@ export function classCode(): string {
   const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => A[b % A.length]).join("");
 }
+
+/** The last exam on a season pass: a real date, after today and within eight months. Anything else is null. */
+export function examDate(v: unknown): string | null {
+  const s = String(v ?? "").trim(), t = Date.parse(s + "T00:00:00Z");
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(t) && new Date(t).toISOString().slice(0, 10) === s && t > Date.now() && t < Date.now() + 245 * 864e5 ? s : null;
+}

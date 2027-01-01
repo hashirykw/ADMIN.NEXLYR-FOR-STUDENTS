@@ -1,6 +1,6 @@
 // POST /functions/v1/api/payment  (multipart/form-data, signed in)
 // A signed-in student upgrades / renews a plan, or a teacher pays a monthly invoice, by sending a slip.
-import { allow, caller, clean, cors, fail, json, notifyAdmins, saveSlip, service } from "./util.ts";
+import { allow, caller, clean, cors, examDate, fail, json, notifyAdmins, saveSlip, service } from "./util.ts";
 
 const METHODS = ["Bank transfer", "JazzCash", "Easypaisa", "Raast", "Card / abroad"];
 
@@ -36,14 +36,16 @@ export default async (req: Request): Promise<Response> => {
 
   if (me.role !== "student") return fail(req, "role", 403);
   const plan = clean(form.get("plan"), 20);
-  const { data: planRow } = await db.from("plans").select("id, name, price_pkr, audience, active").eq("id", plan).maybeSingle();
+  const { data: planRow } = await db.from("plans").select("id, name, price_pkr, audience, active, whole_period").eq("id", plan).maybeSingle();
   if (!planRow || !planRow.active || planRow.audience !== "student" || planRow.price_pkr <= 0) return fail(req, "plan");
   const { count } = await db.from("payments").select("id", { count: "exact", head: true }).eq("student_id", me.id).eq("status", "pending");
   if (count) return fail(req, "already_pending", 409);
-  const months = Math.min(12, Math.max(1, parseInt(clean(form.get("months"), 2)) || 1));
+  const exam = planRow.whole_period ? examDate(form.get("exam_date")) : null;
+  if (planRow.whole_period && !exam) return fail(req, "exam_date");
+  const months = planRow.whole_period ? 1 : Math.min(12, Math.max(1, parseInt(clean(form.get("months"), 2)) || 1));
   const slip = await saveSlip(db, me.id, proof);
   if (slip === "bad") return fail(req, "file_type");
-  await db.from("payments").insert({ kind: "plan", student_id: me.id, plan_id: plan, months, amount_pkr: planRow.price_pkr * months, method, reference, slip_path: slip, payer_note: note });
-  await notifyAdmins(db, "New payment slip", `${me.full_name} (${me.code}) · ${planRow.name} × ${months} · Rs ${planRow.price_pkr * months}`, "/#payments");
+  await db.from("payments").insert({ kind: "plan", student_id: me.id, plan_id: plan, months, exam_date: exam, amount_pkr: planRow.price_pkr * months, method, reference, slip_path: slip, payer_note: note });
+  await notifyAdmins(db, "New payment slip", `${me.full_name} (${me.code}) · ${planRow.name}${exam ? " to " + exam : " × " + months} · Rs ${planRow.price_pkr * months}`, "/#payments");
   return json(req, { ok: true, plan: planRow.name });
 };

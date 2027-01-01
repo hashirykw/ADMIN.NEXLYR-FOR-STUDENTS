@@ -21,7 +21,7 @@
       $("#payT").innerHTML = table([
         { h: "Sent", v: (p) => `<span title="${esc(date(p.created_at))}">${esc(ago(p.created_at))}</span>` },
         { h: "From", v: (p) => `<div class="cell-main"><b>${esc(p.who)}</b><small class="mono">${esc(p.code)}</small></div>` },
-        { h: "For", v: (p) => p.kind === "plan" ? `${esc(planName(p.plan_id))} × ${p.months}` : "Teacher invoice" },
+        { h: "For", v: (p) => p.kind === "plan" ? p.exam_date || p.plan_id === "season" ? `${esc(planName(p.plan_id))}<br><small class="muted">until ${esc(p.exam_date ? date(p.exam_date) : "no date")}</small>` : `${esc(planName(p.plan_id))} × ${p.months}` : "Teacher invoice" },
         { h: "Amount", v: (p) => `<b class="num">${esc(rs(p.amount_pkr))}</b>` },
         { h: "Method", v: (p) => `${esc(p.method || "—")}${p.reference ? `<br><small class="mono muted">${esc(p.reference)}</small>` : ""}` },
         { h: "", cls: "acts-cell", v: (p) => `<div class="acts">${p.slip_path || !live ? `<button class="btn btn-line btn-sm" data-slip="${p.id}">Slip</button>` : ""}${p.status === "pending" ? `<button class="btn btn-primary btn-sm" data-ok="${p.id}">Approve</button><button class="btn btn-ghost btn-sm" data-no="${p.id}">Reject</button>` : pill(p.status)}</div>` }
@@ -78,7 +78,7 @@
         <div class="row"><a class="btn btn-line btn-sm" target="_blank" rel="noopener" href="${esc(wa(s.phone, "Hi " + s.name + ", this is YourExaminer. "))}">WhatsApp</a><a class="btn btn-line btn-sm" href="#checks?student=${esc(s.id)}">Their checks</a></div>
         <hr class="divider">
         <h3>Give a plan by hand</h3>
-        <form class="form" id="gp"><div class="grid-2"><div class="field"><label for="gpPlan">Plan</label><select class="select" id="gpPlan" name="plan"><option value="student">Student</option><option value="pro">Pro</option></select></div><div class="field"><label for="gpDays">Days</label><input class="input" id="gpDays" name="days" type="number" value="30" min="1" max="400"></div></div><button class="btn btn-primary btn-sm" type="submit">Add plan</button></form>
+        <form class="form" id="gp"><div class="grid-2"><div class="field"><label for="gpPlan">Plan</label><select class="select" id="gpPlan" name="plan"><option value="student">Student</option><option value="pro">Pro</option><option value="season">Exam season pass</option></select></div><div class="field"><label for="gpDays">Days</label><input class="input" id="gpDays" name="days" type="number" value="30" min="1" max="400"></div></div><button class="btn btn-primary btn-sm" type="submit">Add plan</button></form>
         <hr class="divider">
         <div class="row"><button class="btn btn-line btn-sm" type="button" id="rp">Reset password</button>${(N.unconf || {})[s.id] ? '<button class="btn btn-primary btn-sm" type="button" id="cfmE">Confirm email by hand</button>' : ""}<button class="btn btn-line btn-sm" type="button" id="frd">Free their device</button><button class="btn btn-ghost btn-sm" type="button" id="sus">${s.status === "active" ? "Suspend account" : "Re-activate account"}</button></div>
         <div id="out"></div>
@@ -193,15 +193,15 @@
 
   // ───────── checks ─────────
   async function checks(el, params) {
-    el.innerHTML = `<div class="bar"><div class="filters-row"><select class="select" id="cs"><option value="wait">To mark</option><option value="">All papers</option><option value="class">Teacher classes</option><option value="plan">Paid plans</option><option value="free">Free plan</option><option value="failed">Failed</option></select></div><span class="muted" id="cc"></span></div><div id="cT"></div>`;
+    el.innerHTML = `<div class="bar"><div class="filters-row"><select class="select" id="cs"><option value="wait">To mark</option><option value="">All papers</option><option value="class">Teacher classes</option><option value="plan">Paid plans</option><option value="guest">Free checker, no account</option><option value="free">Free plan</option><option value="failed">Failed</option></select></div><span class="muted" id="cc"></span></div><div id="cT"></div>`;
     async function load() {
       const f = $("#cs").value;
       let rows;
       if (live) {
-        let q = db.from("checks").select("id, created_at, subject_id, question_label, max_marks, marks_awarded, status, model, cost_pkr, source, is_demo, depth, units, student:profiles!checks_student_id_fkey(full_name, code)").order("created_at", { ascending: false }).limit(200);
+        let q = db.from("checks").select("id, created_at, subject_id, question_label, max_marks, marks_awarded, status, model, cost_pkr, source, is_demo, depth, units, student:profiles!checks_student_id_fkey(full_name, code), guest:guests(name, phone, email, area)").order("created_at", { ascending: false }).limit(200);
         if (params.student) q = q.eq("student_id", params.student);
         if (f === "wait") q = q.in("status", ["received", "marking", "checking"]); else if (f === "failed") q = q.eq("status", "failed"); else if (f) q = q.eq("source", f);
-        rows = must(await q).map((c) => ({ ...c, student: c.student && c.student.full_name, code: c.student && c.student.code }));
+        rows = must(await q).map((c) => ({ ...c, student: c.student ? c.student.full_name : c.guest ? c.guest.name : "—", code: c.student ? c.student.code : c.guest ? [c.guest.phone, c.guest.area].filter(Boolean).join(", ") : "", phone: c.guest && c.guest.phone }));
       } else rows = P.checks.filter((c) => (!f || (f === "wait" && ["received", "marking", "checking"].includes(c.status)) || c.source === f || (f === "failed" && c.status === "failed")) && (!params.student || c.student_id === params.student));
       await subjects();
       $("#cc").textContent = `${rows.length} shown · ${rs(Math.round(rows.reduce((a, c) => a + (+c.cost_pkr || 0), 0)))} AI cost`;
@@ -211,7 +211,7 @@
         { h: "Marks", v: (c) => c.status === "done" ? `<b class="num">${c.marks_awarded} / ${c.max_marks}</b>` : pill(c.status, { received: "To mark", marking: "Marking", checking: "Marking", failed: "Returned" }[c.status]) },
         { h: "Depth", v: (c) => `${depthName(c.depth)}<br><small class="muted">${c.depth || 40}%${c.units > 1 ? `, counts as ${c.units}` : ""}</small>` },
         { h: "Model · cost", v: (c) => `<small class="mono">${esc((c.model || "").replace("claude-", ""))}</small><br><small class="muted">${c.is_demo ? "preview" : c.status === "done" && !c.model ? "by hand" : esc(rs(Math.round(c.cost_pkr || 0)))}</small>` },
-        { h: "", cls: "acts-cell", v: (c) => c.status === "done" ? `<button class="btn btn-line btn-sm" data-c="${c.id}">Open</button>` : ["received", "marking", "checking"].includes(c.status) ? `<button class="btn btn-primary btn-sm" data-m="${c.id}">Mark it</button>` : "" }
+        { h: "", cls: "acts-cell", v: (c) => c.status === "done" ? `<div class="acts">${c.phone ? `<a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="${esc(guestWa(c))}">Send marks</a>` : ""}<button class="btn btn-line btn-sm" data-c="${c.id}">Open</button></div>` : ["received", "marking", "checking"].includes(c.status) ? `<button class="btn btn-primary btn-sm" data-m="${c.id}">Mark it</button>` : "" }
       ], rows, f === "wait" ? "Nothing to mark right now." : "No papers yet.");
     }
     $("#cs").addEventListener("change", load);
@@ -219,15 +219,17 @@
     if (params.student) $("#cs").value = "";
     load();
   }
+  // a visitor has no portal, so the marked paper goes to them as a private link on WhatsApp
+  const guestWa = (c) => wa(c.phone, `Hi ${(c.student || "").split(" ")[0]}, your paper is marked: ${c.marks_awarded} out of ${c.max_marks}. Open your report here: ${N.C.STUDENT_SITE}/report?g=${c.id}`);
   const depthName = (d) => ((d || 40) <= 40 ? "Quick" : d <= 70 ? "Balanced" : "Deep");
   // a paper waiting to be marked by hand: the pages, the question, the scheme, and one form
   async function markPaper(id, after) {
-    const c = live ? must(await db.from("checks").select("*, student:profiles!checks_student_id_fkey(full_name, code)").eq("id", id).single()) : P.checks.find((x) => x.id === id);
+    const c = live ? must(await db.from("checks").select("*, student:profiles!checks_student_id_fkey(full_name, code), guest:guests(name, phone, email, area)").eq("id", id).single()) : P.checks.find((x) => x.id === id);
     await subjects();
     const pages = async (L) => { if (!live || !L || !L.length) return ""; const { data } = await db.storage.from("answers").createSignedUrls(L, 7200);
       return `<div class="mp-pg">${(data || []).map((d, i) => !d.signedUrl ? "" : /\.pdf$/i.test(L[i]) ? `<a class="btn btn-line btn-sm" target="_blank" rel="noopener" href="${esc(d.signedUrl)}">Open the PDF</a>` : `<a target="_blank" rel="noopener" href="${esc(d.signedUrl)}"><img src="${esc(d.signedUrl)}" alt="Page ${i + 1}" loading="lazy"></a>`).join("")}</div>`; };
     const [qp, ap] = await Promise.all([pages(c.question_paths), pages(c.answer_paths)]), part = (h, txt, pg) => txt || pg ? `<section class="mp"><h3>${h}</h3>${txt ? `<p>${esc(txt)}</p>` : ""}${pg}</section>` : "";
-    const body = modal("Mark this paper", `${(c.student && c.student.full_name) || c.student || ""}, ${subName(c.subject_id)}${c.question_label ? ", question " + c.question_label : ""}, ${depthName(c.depth)} (${c.depth || 40}%)`,
+    const body = modal("Mark this paper", `${(c.student && c.student.full_name) || (c.guest && c.guest.name) || (typeof c.student === "string" ? c.student : "") || ""}, ${subName(c.subject_id)}${c.question_label ? ", question " + c.question_label : ""}, ${depthName(c.depth)} (${c.depth || 40}%)`,
       `${part("Question", c.question, qp)}${part("Mark scheme", c.mark_scheme, "")}${part("Answer", c.answer_text, ap)}
       <form class="form" id="mp"><div class="field"><label for="mpM">Mark, out of ${c.max_marks}</label><input class="input num" id="mpM" name="m" type="number" step="0.5" min="0" max="${c.max_marks}" required><span class="err">Enter a mark from 0 to ${c.max_marks}.</span></div>
         <div class="field"><label for="mpC">What to tell the student</label><textarea class="textarea" id="mpC" name="c" rows="4" placeholder="What earned marks, and what held the mark back."></textarea></div>
@@ -241,10 +243,10 @@
       try { if (live) must(await db.rpc("return_paper", { p_check: c.id, p_reason: why })); else c.status = "failed"; done("Returned. It doesn't count against their plan."); } catch (er) { btn(b, null); toast(er.message); } };
   }
   async function openCheck(id) {
-    const c = live ? must(await db.from("checks").select("*, student:profiles!checks_student_id_fkey(full_name, code)").eq("id", id).single()) : P.checks.find((x) => x.id === id);
+    const c = live ? must(await db.from("checks").select("*, student:profiles!checks_student_id_fkey(full_name, code), guest:guests(name, phone, email, area)").eq("id", id).single()) : P.checks.find((x) => x.id === id);
     if (live) { const { data: rv } = await db.from("check_reviews").select("marks_awarded, comment").eq("check_id", id).order("created_at", { ascending: false }).limit(1); c.review = rv && rv[0]; }
     await subjects();
-    const body = modal("Examiner report", `${(c.student && c.student.full_name) || c.student || ""} · ${subName(c.subject_id)}`,
+    const body = modal("Examiner report", `${(c.student && c.student.full_name) || (c.guest && c.guest.name) || (typeof c.student === "string" ? c.student : "") || ""} · ${subName(c.subject_id)}`,
       `<form class="form" id="rv" style="margin-bottom:16px"><div class="grid-2"><div class="field"><label for="rvM">Your mark, out of ${c.max_marks}</label><input class="input num" id="rvM" name="m" type="number" step="0.5" min="0" max="${c.max_marks}" value="${c.review ? c.review.marks_awarded : c.marks_awarded}"></div><div class="field"><label for="rvC">Comment for the student</label><input class="input" id="rvC" name="c" value="${esc(c.review ? c.review.comment || "" : "")}"></div></div><button class="btn btn-primary btn-sm" type="submit">Save review</button><p class="hint">Corrections also teach the checking model to mark this subject more like you.</p></form><div id="rvSheet"></div>`, { wide: true });
     window.NX_REPORT.render(body.querySelector("#rvSheet"), { ...c, subject: subName(c.subject_id), student_code: c.code || (c.student && c.student.code) });
     body.querySelector("#rv").addEventListener("submit", async (e) => {
@@ -349,7 +351,7 @@
     el.innerHTML = `<p class="muted">Prices, limits and features shown on the student site. Changes apply to new checks straight away.</p>` + table([
       { h: "Plan", v: (p) => `<div class="cell-main"><b>${esc(p.name)}</b><small>${esc(p.tagline || "")}</small></div>` },
       { h: "Price", v: (p) => `<b class="num">${esc(rs(p.price_pkr))}</b><br><small class="muted">${esc(p.price_note || "")}</small>` },
-      { h: "Checks / month", v: (p) => `<span class="num">${p.checks_per_month}${p.audience === "teacher" ? " each" : ""}</span>` },
+      { h: "Papers", v: (p) => `<span class="num">${p.checks_per_month}${p.whole_period ? " in all" : p.audience === "teacher" ? "" : " a month"}${p.audience === "teacher" ? " each" : ""}</span>` },
       { h: "Longest", v: (p) => p.max_marks_per_check ? `${p.max_marks_per_check} marks` : "Any" },
       { h: "", cls: "acts-cell", v: (p) => `<button class="btn btn-line btn-sm" data-p="${esc(p.id)}">Edit</button>` }], rows);
     el.onclick = (e) => {
@@ -489,6 +491,27 @@
     await load();
   }
 
+  // ───────── mock exam weekend ─────────
+  async function mock(el) {
+    const S = [["unpaid", "To pay"], ["paid", "Paid"], ["free", "Free"], ["cancelled", "Cancelled"]], demo = P.mock = P.mock || [{ id: 1, name: "Sample Student", phone: "+92 300 1112223", email: "sample@example.com", level: "O", subjects: ["Physics 5054", "Mathematics D 4024"], price_pkr: 750, status: "unpaid", created_at: new Date(Date.now() - 36e5).toISOString() }];
+    const c = live ? must(await db.from("settings").select("mock_open, mock_date, mock_price_pkr").eq("id", 1).single()) : { mock_open: true, mock_date: "2027-04-10", mock_price_pkr: 750 };
+    let show = "unpaid", rows = [];
+    el.innerHTML = `<form class="panel form" id="mkS"><div class="grid-2"><div class="field"><label for="mkD">The Saturday</label><input class="input" id="mkD" type="date" value="${esc(c.mock_date)}" required></div><div class="field"><label for="mkP">Fee without Pro or the season pass (Rs)</label><input class="input" id="mkP" type="number" min="0" value="${esc(c.mock_price_pkr)}" required></div></div><label class="switch"><input type="checkbox" id="mkO" ${c.mock_open ? "checked" : ""}><span>Booking is open</span></label><p class="muted">The date and fee written on the student page are text. Ask Claude to change the page too if you change them here.</p><button class="btn btn-primary btn-sm" type="submit" style="justify-self:start">Save</button></form>
+      <div class="bar" style="margin-top:18px"><div class="seg" role="tablist">${S.map(([v, l], i) => `<label><input type="radio" name="mk" value="${v}" ${i ? "" : "checked"}><span>${l}</span></label>`).join("")}</div><span class="muted" id="mkC"></span></div><div id="mkT"></div>`;
+    async function load() {
+      rows = live ? must(await db.from("mock_entries").select("*").eq("status", show).order("created_at", { ascending: false }).limit(1000)) : demo.filter((r) => r.status === show); $("#mkC").textContent = `${rows.length} booked`;
+      $("#mkT").innerHTML = table([
+        { h: "When", v: (r) => esc(ago(r.created_at)) }, { h: "Student", v: (r) => `<div class="cell-main"><b>${esc(r.name)}</b><small class="mono">${esc(r.phone)}</small><small>${esc(r.email)}</small></div>` },
+        { h: "Level", v: (r) => esc(r.level === "A" ? "A Level" : r.level === "O" ? "O Level" : r.level) }, { h: "Subjects", v: (r) => esc(r.subjects.join(", ")) }, { h: "Fee", v: (r) => `<b class="num">${r.price_pkr ? esc(rs(r.price_pkr)) : "Included"}</b>` },
+        { h: "", cls: "acts-cell", v: (r) => `<div class="acts"><a class="btn btn-line btn-sm" target="_blank" rel="noopener" href="${esc(wa(r.phone, `Hi ${r.name.split(" ")[0]}, this is YourExaminer about the mock exam weekend. `))}">WhatsApp</a>${r.status === "unpaid" ? `<button class="btn btn-primary btn-sm" type="button" data-id="${r.id}" data-st="paid">Mark as paid</button>` : ""}${r.status !== "cancelled" ? `<button class="btn btn-ghost btn-sm" type="button" data-id="${r.id}" data-st="cancelled">Cancel</button>` : ""}</div>` }
+      ], rows, "No bookings here yet.");
+    }
+    el.onchange = (e) => { if (e.target.name === "mk") { show = e.target.value; load(); } };
+    el.onclick = async (e) => { const d = e.target.dataset; if (!d.st) return; try { if (live) must(await db.from("mock_entries").update({ status: d.st }).eq("id", +d.id).select("id")); else demo.find((r) => r.id === +d.id).status = d.st; load(); } catch (x) { toast(x.message); } };
+    $("#mkS").onsubmit = async (e) => { e.preventDefault(); const b = e.target.querySelector("button"); btn(b, "loading"); try { if (live) must(await db.from("settings").update({ mock_date: $("#mkD").value, mock_price_pkr: +$("#mkP").value, mock_open: $("#mkO").checked }).eq("id", 1)); btn(b, "success", 1500); } catch (x) { btn(b, "error", 1500); toast(x.message); } };
+    await load();
+  }
+
   // ───────── growth: the numbers an investor asks for ─────────
   async function growth(el) {
     const g = live ? must(await db.rpc("admin_growth")) : { mrr_students: 9990, mrr_teachers: 12000, ai_cost_30: 2310, paying: 8, students: 64, active_7: 21, active_30: 40, parents: 6, teachers: 2, renewals: { ended: 5, renewed: 3 }, months: ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, i) => ({ m, new: 3 + i * 4, checks: 20 + i * 31, revenue: i * 4200 })) };
@@ -499,6 +522,7 @@
   N.adminViews = {
     leads: { title: "Leads", run: leads, count: "new_leads" },
     growth: { title: "Growth", run: growth },
+    mock: { title: "Mock exam", run: mock },
     payments: { title: "Payment slips", run: payments, count: "pending_payments" },
     students: { title: "Students", run: students },
     teachers: { title: "Teachers", run: teachers, count: "pending_teachers" },
@@ -511,6 +535,6 @@
     ai: { title: "Marking settings", run: ai },
     settings: { title: "Settings", run: settings }
   };
-  N.adminGroups = [["Today", ["overview", "visitors", "leads", "payments", "growth"]], ["People", ["students", "teachers", "billing"]], ["Learning", ["checks", "notes", "lectures"]], ["Setup", ["plans", "subjects", "ai", "settings"]]];
+  N.adminGroups = [["Today", ["overview", "visitors", "leads", "payments", "mock", "growth"]], ["People", ["students", "teachers", "billing"]], ["Learning", ["checks", "notes", "lectures"]], ["Setup", ["plans", "subjects", "ai", "settings"]]];
   Object.assign(N, { notesView, lecturesView, openCheck, subjectsList: subjects, credBox });
 })();
