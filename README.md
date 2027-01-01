@@ -115,3 +115,4 @@ Designed and built by Nexlyr Solutions.
 - New phone or lost app: Supabase, Authentication, Users, open the user, remove the MFA factor. The next sign-in shows a new QR code.
 - Emails need `GMAIL_USER` and `GMAIL_APP_PASSWORD` (or `RESEND_API_KEY`) under Edge Functions, Secrets. New students and parents get "We've received your registration"; admins get a bell notice with the phone number.
 - Functions: `account` = sign-up and payment slips, `api` = admin, ai-check, verify, `free` = the free checker. Deploy each with `--no-verify-jwt`.
+- **2 devices per student** (migration 017): `claim_place()` runs after each sign-in, `sign_ins` keeps the device, IP and time, and a third device is refused. Students, Manage in the panel shows them. Unused for 7 days = freed.
