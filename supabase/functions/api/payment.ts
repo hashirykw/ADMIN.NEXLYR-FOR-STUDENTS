@@ -1,6 +1,6 @@
 // POST /functions/v1/api/payment  (multipart/form-data, signed in)
 // A signed-in student upgrades / renews a plan by sending a slip.
-import { allow, caller, clean, cors, examDate, fail, json, notifyAdmins, saveSlip, service } from "./util.ts";
+import { allow, caller, clean, cors, examDate, fail, json, notifyAdmins, offerOff, saveSlip, service } from "./util.ts";
 
 const METHODS = ["Bank transfer", "JazzCash", "Easypaisa", "Raast", "Card / abroad"];
 
@@ -18,7 +18,7 @@ export default async (req: Request): Promise<Response> => {
   const reference = clean(form.get("reference"), 80);
   if ((!proof || !proof.size) && !reference) return fail(req, "proof");
   const method = METHODS.includes(clean(form.get("method"), 30)) ? clean(form.get("method"), 30) : "Bank transfer";
-  const note = clean(form.get("note"), 500);
+  const note = clean(form.get("note"), 500).replace(/^\[offer/i, "(offer");      // only we write "[Offer": the panel shows it beside the amount
 
   // one open slip at a time per thing being paid, so double taps don't create duplicates
   if (me.role !== "student") return fail(req, "role", 403);
@@ -32,7 +32,9 @@ export default async (req: Request): Promise<Response> => {
   const months = planRow.whole_period ? 1 : Math.min(12, Math.max(1, parseInt(clean(form.get("months"), 2)) || 1));
   const slip = await saveSlip(db, me.id, proof);
   if (slip === "bad") return fail(req, "file_type");
-  await db.from("payments").insert({ kind: "plan", student_id: me.id, plan_id: plan, months, exam_date: exam, amount_pkr: planRow.price_pkr * months, method, reference, slip_path: slip, payer_note: note });
-  await notifyAdmins(db, "New payment slip", `${me.full_name} (${me.code}) · ${planRow.name}${exam ? " to " + exam : " × " + months} · Rs ${planRow.price_pkr * months}`, "/#payments");
+  const off = await offerOff(db, me.id, planRow), amount = planRow.price_pkr * months - off;
+  const { error } = await db.from("payments").insert({ kind: "plan", student_id: me.id, plan_id: plan, months, exam_date: exam, amount_pkr: amount, method, reference, slip_path: slip, payer_note: (off ? `[Offer: Rs ${off.toLocaleString("en-PK")} off] ` : "") + note });
+  if (error) { console.error("payment", error.message); return fail(req, "server", 500); }
+  await notifyAdmins(db, "New payment slip", `${me.full_name} (${me.code}) · ${planRow.name}${exam ? " to " + exam : " × " + months} · Rs ${amount}${off ? ` (your offer, Rs ${off} off)` : ""}`, "/#payments");
   return json(req, { ok: true, plan: planRow.name });
 };

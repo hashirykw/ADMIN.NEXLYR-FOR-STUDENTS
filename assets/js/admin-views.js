@@ -8,9 +8,11 @@
   async function subjects() { if (!live) return N.D.subjects; if (!N._subs) N._subs = must(await db.from("subjects").select("*").order("level", { ascending: false }).order("sort")); N.subjects = N._subs; return N._subs; }
 
   // who has no login of their own yet: { id: "waiting" | "temp" }. Without an answer the lists still open, only the label is missing.
-  const states = async () => { try { return (await N.approve({ action: "states" })).states || {}; } catch (e) { return {}; } };
+  const states = async () => { try { N.sent = await N.approve({ action: "states" }); return N.sent.states || {}; } catch (e) { N.sent = { no: [], offers: {}, left: 0 }; return {}; } };
 
   // ───────── payments ─────────
+  // payment.ts writes "[Offer: Rs 500 off]" in front of the note when the student paid an offer price
+  const offerOf = (p) => (/^\[(Offer: [^\]]*)\]/.exec(p.payer_note || "") || [])[1] || "", noteOf = (p) => (p.payer_note || "").replace(/^\[Offer: [^\]]*\]\s*/, "");
   async function payments(el) {
     let status = "pending";
     el.innerHTML = `<div class="bar"><div class="seg" role="tablist"><label><input type="radio" name="ps" value="pending" checked><span>To review</span></label><label><input type="radio" name="ps" value="approved"><span>Approved</span></label><label><input type="radio" name="ps" value="rejected"><span>Rejected</span></label></div></div><div id="payT"></div>`;
@@ -25,7 +27,7 @@
         { h: "Sent", v: (p) => `<span title="${esc(date(p.created_at))}">${esc(ago(p.created_at))}</span>` },
         { h: "From", v: (p) => `<div class="cell-main"><b>${esc(p.who)}</b><small class="mono">${esc(p.code)}</small>${p.status === "pending" ? `<small>${p.fresh ? "New, no login yet" : "Has an account"}</small>` : ""}</div>` },
         { h: "For", v: (p) => p.exam_date || p.plan_id === "season" ? `${esc(planName(p.plan_id))}<br><small class="muted">until ${esc(p.exam_date ? date(p.exam_date) : "no date")}</small>` : `${esc(planName(p.plan_id))} × ${p.months}` },
-        { h: "Amount", v: (p) => `<b class="num">${esc(rs(p.amount_pkr))}</b>` },
+        { h: "Amount", v: (p) => `<b class="num">${esc(rs(p.amount_pkr))}</b>${offerOf(p) ? `<br><small class="muted">${esc(offerOf(p))}</small>` : ""}` },
         { h: "Method", v: (p) => `${esc(p.method || "—")}${p.reference ? `<br><small class="mono muted">${esc(p.reference)}</small>` : ""}` },
         { h: "", cls: "acts-cell", v: (p) => `<div class="acts">${p.slip_path || !live ? `<button class="btn btn-line btn-sm" data-slip="${p.id}">Slip</button>` : ""}${p.status === "pending" ? `<button class="btn btn-primary btn-sm" data-ok="${p.id}">Approve</button><button class="btn btn-ghost btn-sm" data-no="${p.id}">Reject</button>` : pill(p.status)}</div>` }
       ], rows, status === "pending" ? "No slips waiting. New ones show up here and in the bell." : "None.");
@@ -35,7 +37,7 @@
         if (e.target.dataset.slip) {
           let url = null; if (live && p.slip_path) { const { data } = await db.storage.from("slips").createSignedUrl(p.slip_path, 600); url = data && data.signedUrl; }
           const body = modal(`${p.who} · ${rs(p.amount_pkr)}`, `${p.method || ""}${p.reference ? " · Ref " + p.reference : ""} · ${date(p.created_at)}`,
-            (p.payer_note ? `<p class="note" style="margin-bottom:14px"><span><b>Their note:</b> ${esc(p.payer_note)}</span></p>` : "") + (url ? (/\.pdf$/i.test(p.slip_path) ? `<iframe class="slip-frame" src="${esc(url)}" title="Slip"></iframe>` : `<img class="slip-img" src="${esc(url)}" alt="Payment slip">`) : `<div class="empty">${live ? "No slip file: they typed a transaction ID instead." : "Preview: the uploaded slip shows here."}</div>`) +
+            (offerOf(p) ? `<p class="note" style="margin-bottom:14px"><span><b>${esc(offerOf(p))}.</b> This is the price you sent them.</span></p>` : "") + (noteOf(p) ? `<p class="note" style="margin-bottom:14px"><span><b>Their note:</b> ${esc(noteOf(p))}</span></p>` : "") + (url ? (/\.pdf$/i.test(p.slip_path) ? `<iframe class="slip-frame" src="${esc(url)}" title="Slip"></iframe>` : `<img class="slip-img" src="${esc(url)}" alt="Payment slip">`) : `<div class="empty">${live ? "No slip file: they typed a transaction ID instead." : "Preview: the uploaded slip shows here."}</div>`) +
             (p.status === "pending" ? `<div class="row" style="margin-top:16px"><button class="btn btn-primary" data-ok="${p.id}">Approve</button><button class="btn btn-ghost" data-no="${p.id}">Reject</button>${p.phone ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="${esc(wa(p.phone, "Hi " + p.who + ", about your YourExaminer payment slip: "))}">WhatsApp</a>` : ""}</div>` : ""), { wide: true });
           body.onclick = async (ev) => { if (ev.target.dataset.no) { close(); $("#payT").onclick(ev); } else if (ev.target.dataset.ok) $("#payT").onclick(ev); };
           return;
@@ -56,21 +58,35 @@
 
   // ───────── students ─────────
   async function students(el, params) {
-    el.innerHTML = `<div class="bar"><input class="input" id="sq" type="search" placeholder="Search name, email, phone or NX- code"><span class="muted" id="sc"></span></div><div id="sT"></div>`;
-    let rows = [];
+    el.innerHTML = `<div class="bar"><div class="filters-row"><input class="input" id="sq" type="search" placeholder="Search name, email, phone or NX- code"><select class="select" id="sf" aria-label="Show"><option value="">All students</option><option value="free">Free accounts</option><option value="plan">Paid plans</option><option value="wait">Waiting for approval</option></select></div><span class="muted" id="sc"></span></div><div id="sO" hidden></div><div id="sT"></div>`;
+    let rows = [], picked = new Set(); const O = N.offers;
     async function load() {
-      const q = $("#sq").value.trim(); N.noLogin = live ? await states() : { "s-0009": "waiting" }; N.unconf = live ? Object.fromEntries((must(await db.rpc("admin_unconfirmed")) || []).map((x) => [x.id, x])) : {};
-      rows = live ? must(await db.rpc("admin_students", { p_q: q || null })) : P.students.filter((s) => !q || (s.name + s.email + s.code + s.phone).toLowerCase().includes(q.toLowerCase()));
-      $("#sc").textContent = rows.length + " shown";
+      const q = $("#sq").value.trim(); f = $("#sf").value; N.noLogin = await states(); N.unconf = live ? Object.fromEntries((must(await db.rpc("admin_unconfirmed")) || []).map((x) => [x.id, x])) : { "s-0003": {} };
+      rows = live ? must(await db.rpc("admin_students", { p_q: q || null, p_limit: 1000 })) : P.students.filter((s) => !q || (s.name + s.email + s.code + s.phone).toLowerCase().includes(q.toLowerCase()));
+      const wait = (s) => N.noLogin[s.id] === "waiting", free = f === "free";
+      if (f) rows = rows.filter((s) => f === "wait" ? wait(s) : !wait(s) && (s.plan_source === "free") === free);
+      if (free) rows.sort((a, b) => b.checks_month - a.checks_month);      // the ones who use it most come first
+      $("#sc").textContent = rows.length + " shown"; picked = new Set(rows.filter((s) => picked.has(s.id) && !O.why(s)).map((s) => s.id));
+      const can = rows.filter((s) => !O.why(s)); $("#sO").hidden = !free || !rows.length;
+      if (free) $("#sO").innerHTML = `<div class="of-b"><p><b id="ofC"></b><small>Most papers used first. ${esc(N.sent.left)} offer emails left today.</small></p><form id="ofF"><label for="ofK">Pick the first</label><input class="input" id="ofK" type="number" inputmode="numeric" min="1" max="${can.length}" value="${Math.min(10, can.length)}"><button class="btn btn-line btn-sm" type="submit">Pick</button></form><button class="btn btn-line btn-sm" type="button" id="ofA">Pick all ${can.length}</button><button class="btn btn-line btn-sm" type="button" id="ofX">Clear</button><button class="btn btn-primary btn-sm" type="button" id="ofS">Send an offer</button></div>`;
+      const tick = () => { $("#ofC").textContent = `${picked.size} picked`; $("#ofS").disabled = !picked.size; $$("#sT [data-pick]").forEach((c) => (c.checked = picked.has(c.dataset.pick))); };
       $("#sT").innerHTML = table([
+        ...(free ? [{ h: "Pick", v: (s) => `<input type="checkbox" class="of-c" data-pick="${esc(s.id)}" aria-label="Pick ${esc(s.name)}" ${O.why(s) ? "disabled" : ""}>` }] : []),
         { h: "Student", v: (s) => `<div class="cell-main"><b>${esc(s.name)}</b><small><span class="mono">${esc(s.code)}</span> · ${esc(s.email)}</small></div>` },
         { h: "Plan", v: (s) => `${esc(s.plan)}${s.ends_at ? `<br><small class="muted">until ${esc(short(s.ends_at))}</small>` : ""}` },
         { h: "Papers", v: (s) => `<span class="num">${s.checks_month}</span>` },
-        { h: "Level", v: (s) => esc({ O: "O Level", A: "A Level", Both: "O and A" }[s.level] || s.level || "—") }, { h: "Country", v: (s) => esc(s.country) },
+        { h: "Level", v: (s) => esc({ O: "O Level", A: "A Level", Both: "O and A" }[s.level] || s.level || "—") }, free ? { h: "Phone", v: (s) => `<span class="num">${esc(s.phone || "none")}</span>` } : { h: "Country", v: (s) => esc(s.country) },
         { h: "Joined", v: (s) => esc(short(s.created_at)) },
-        { h: "", cls: "acts-cell", v: (s) => `<div class="acts">${s.status !== "active" && N.noLogin[s.id] !== "waiting" ? pill("suspended") : ""}${N.noLogin[s.id] ? pill("pending", N.noLogin[s.id] === "waiting" ? "waiting for approval" : "login sent") : N.unconf[s.id] ? pill("pending", "email not confirmed") : ""}<button class="btn btn-line btn-sm" data-s="${s.id}">Manage</button></div>` }
+        { h: "", cls: "acts-cell", v: (s) => `<div class="acts">${free ? O.tag(s) : ""}${s.status !== "active" && N.noLogin[s.id] !== "waiting" ? pill("suspended") : ""}${N.noLogin[s.id] ? pill("pending", N.noLogin[s.id] === "waiting" ? "waiting for approval" : "login sent") : N.unconf[s.id] && !free ? pill("pending", "email not confirmed") : ""}<button class="btn btn-line btn-sm" data-s="${s.id}">Manage</button></div>` }
       ], rows, q ? "No students match." : "No students yet. They show up here the moment they sign up.");
+      if (free && rows.length) {
+        tick(); $("#ofF").onsubmit = (e) => { e.preventDefault(); picked = new Set(can.slice(0, Math.max(0, +$("#ofK").value || 0)).map((s) => s.id)); tick(); };
+        $("#ofA").onclick = () => { picked = new Set(can.map((s) => s.id)); tick(); }; $("#ofX").onclick = () => { picked.clear(); tick(); };
+        $("#sT").onchange = (e) => { const id = e.target.dataset.pick; if (id) { picked[e.target.checked ? "add" : "delete"](id); tick(); } };
+        $("#ofS").onclick = () => O.open(rows.filter((s) => picked.has(s.id)), () => { picked.clear(); load(); }).catch((er) => toast(er.message));
+      }
     }
+    $("#sf").addEventListener("change", load); if (params && params.show) $("#sf").value = params.show;
     if (params && params.q) $("#sq").value = params.q;
     let t; $("#sq").addEventListener("input", () => { clearTimeout(t); t = setTimeout(load, 250); });
     $("#sT").addEventListener("click", (e) => { const id = e.target.dataset.s; if (id) manageStudent(rows.find((x) => x.id === id), load); });

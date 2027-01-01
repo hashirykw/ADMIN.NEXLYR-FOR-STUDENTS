@@ -77,7 +77,7 @@ export default async (req: Request): Promise<Response> => {
     if (slip === "bad") return null;
     const { error } = await db.from("payments").insert({
       kind: "plan", student_id: uid, plan_id: plan, months, exam_date: exam, amount_pkr: amount,
-      method, reference: clean(form.get("reference"), 80), slip_path: slip, payer_note: clean(form.get("note"), 500),
+      method, reference: clean(form.get("reference"), 80), slip_path: slip, payer_note: clean(form.get("note"), 500).replace(/^\[offer/i, "(offer"),      // "[Offer" is ours: see payment.ts
     });
     if (error) { console.error("register slip", error.message); return null; }
     await notifyAdmins(db, "New payment slip", `${name} (${code}) · ${phone} · ${planRow.name}${exam ? " to " + exam : " × " + months} · Rs ${amount}. Approve it to email their login. They were promised 1 to 2 working hours.`, "/#payments");
@@ -102,7 +102,8 @@ export default async (req: Request): Promise<Response> => {
   if (used) return fail(req, used, 409);
 
   const { data: created, error: authErr } = await db.auth.admin.createUser({
-    email, password, email_confirm: true, ...(paid ? { ban_duration: "876000h", app_metadata: { login: "waiting" } } : {}),      // paid: signing in stays shut until approval
+    email, password, email_confirm: true, ...(paid ? { ban_duration: "876000h" } : {}),      // paid: signing in stays shut until approval
+    app_metadata: { ...(paid ? { login: "waiting" } : {}), ...(clean(form.get("no_offers"), 5) ? { offers: "no" } : {}) },
     user_metadata: { full_name: name, phone, country, level, school: clean(form.get("school"), 120) },
   });
   if (authErr || !created?.user) {

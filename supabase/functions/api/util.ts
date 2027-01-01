@@ -98,3 +98,20 @@ export function examDate(v: unknown): string | null {
   const s = String(v ?? "").trim(), t = Date.parse(s + "T00:00:00Z");
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(t) && new Date(t).toISOString().slice(0, 10) === s && t > Date.now() && t < Date.now() + 245 * 864e5 ? s : null;
 }
+
+// ───────── offers ─────────
+// Kept on the sign-in record, where only these functions can write: app_metadata.offer = { plan, price, until, at } and app_metadata.offers = "no".
+export type Offer = { plan: string; price: number; until: string; at: string };
+export const today = () => new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);      // the date in Karachi
+/** Rupees off the first payment for this plan. 0 = no offer, out of date, or already used. */
+export async function offerOff(db: SupabaseClient, student: string, plan: { id: string; price_pkr: number }): Promise<number> {
+  const o = (await db.auth.admin.getUserById(student)).data?.user?.app_metadata?.offer as Offer | undefined;
+  if (!o || o.plan !== plan.id || !(o.price > 0) || o.price >= plan.price_pkr || !(o.until >= today())) return 0;
+  const { count, error } = await db.from("payments").select("id", { count: "exact", head: true }).eq("student_id", student).eq("plan_id", plan.id).eq("status", "approved").gte("created_at", o.at);
+  return error || count ? 0 : plan.price_pkr - o.price;
+}
+/** The key in the "stop these emails" link: only we can make it, and it opens nothing else. */
+export async function offersKey(id: string): Promise<string> {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("offers:" + Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(id)))).slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+}

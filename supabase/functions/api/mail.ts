@@ -12,18 +12,18 @@ const html = (title: string, inner: string) => `<!doctype html><body style="marg
 
 export const mailReady = () => !!(Deno.env.get("RESEND_API_KEY") || (Deno.env.get("GMAIL_USER") && Deno.env.get("GMAIL_APP_PASSWORD")));
 
-async function send(to: string, subject: string, body: string, text: string): Promise<boolean> {
+async function send(to: string, subject: string, body: string, text: string, stop?: string): Promise<boolean> {
   try {
     const resend = Deno.env.get("RESEND_API_KEY");
     if (resend) {
       const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resend}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: Deno.env.get("MAIL_FROM") ?? "YourExaminer <hello@nexlyr.solutions>", to, subject, html: body, text }) });
+        body: JSON.stringify({ from: Deno.env.get("MAIL_FROM") ?? "YourExaminer <hello@nexlyr.solutions>", to, subject, html: body, text, ...(stop ? { headers: { "List-Unsubscribe": `<${stop}>` } } : {}) }) });
       return r.ok;
     }
     const user = Deno.env.get("GMAIL_USER"), pass = (Deno.env.get("GMAIL_APP_PASSWORD") ?? "").replace(/\s/g, "");
     if (!user || !pass) return false;
     const t = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass }, connectionTimeout: 10_000 });
-    await t.sendMail({ from: `"YourExaminer" <${user}>`, to, subject, html: body, text });
+    await t.sendMail({ from: `"YourExaminer" <${user}>`, to, subject, html: body, text, ...(stop ? { list: { unsubscribe: stop } } : {}) });
     return true;
   } catch (e) { console.error("mail", String((e as Error)?.message ?? e).slice(0, 200)); return false; }
 }
@@ -73,4 +73,15 @@ export function sendApproved(to: string, w: { name: string; id: string; plan: st
 export function sendRejected(to: string, w: { name: string; reason: string; fresh: boolean; plan: string }) {
   const a = `Hi ${first(w.name)}, we couldn't confirm your payment.`, url = w.fresh ? `${SITE}/join?plan=${encodeURIComponent(w.plan)}` : `${SITE}/portal#billing`, b = w.fresh ? "Fill in the form again with the same email and number, and add the right slip." : "You can send a new slip from your portal.";
   return send(to, "We couldn't confirm your payment", html("We couldn't confirm your payment.", line(esc(a)) + line(`<b>${esc(w.reason)}</b>`) + line(b) + go(url, "Send the slip again")), `${a}\n\n${w.reason}\n\n${b} ${url}`);
+}
+
+/** An offer to a student on the free account. The admin picks the plan, the price and the words; the panel shows the same email first (admin-offers.js). */
+export function sendOffer(to: string, w: { name: string; id: string; plan: string; list: number; price: number; once: boolean; points: string[]; until: string; note: string; stop: string }) {
+  const less = w.price < w.list, cost = less ? `${rs(w.price)}${w.once ? "" : " for your first month"}, instead of ${rs(w.list)}` : `${rs(w.list)}${w.once ? " once" : " a month"}`;
+  const title = less ? `${w.plan} for ${rs(w.price)}.` : `More papers with ${w.plan}.`, a = `Hi ${first(w.name)},`, b = w.note || `You have a free account with us. Here is what ${w.plan} gives you.`;
+  const r: [string, string][] = [["Plan", w.plan], ["Price", cost], ...(less ? [["Open until", w.until] as [string, string]] : [])], url = SITE + "/portal?pay=" + encodeURIComponent(w.id) + "#billing";
+  const how = "Sign in with your own email and password, choose the plan and add your payment slip.", why = "You get this because you have a free YourExaminer account.";
+  return send(to, less ? `${w.plan} for ${rs(w.price)}, until ${w.until}` : `More papers with ${w.plan}`,
+    html(esc(title), line(esc(a)) + line(esc(b).replace(/\n/g, "<br>")) + rows(r) + `<ul style="font-size:15px;line-height:1.7;margin:0 0 18px;padding-left:20px;color:#3b424a">${w.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` + go(url, "See it in my portal") + line(how) + `<p style="font-size:12px;line-height:1.6;margin:22px 0 0;color:#5b646d">${why} <a href="${w.stop.replace(/&/g, "&amp;")}" style="color:#5b646d">Stop these emails</a></p>`),
+    `${a}\n\n${b}\n\n${flat(r)}\n\n${w.points.map((p) => "- " + p).join("\n")}\n\n${how}\n${url}\n\n${why} Stop these emails: ${w.stop}`, w.stop);
 }

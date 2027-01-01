@@ -1,15 +1,17 @@
 // /functions/v1/approve  (POST, admins only)
 //   { action: "approve", id }          approves a slip. A new student gets their login by email, everyone gets a receipt.
 //   { action: "reject", id, reason }   turns a slip down and emails the reason.
-//   { action: "states" }               who has no login yet: { [user id]: "waiting" | "temp" }.
+//   { action: "states" }               who has no login yet: { [user id]: "waiting" | "temp" }, who said no to offers, the offers sent, and how many emails are left today.
+//   { action: "offer", ids, plan, price, until, note }   emails an offer to up to 5 free students. The price is what the first payment costs.
 //   { action: "send_login", user_id }  makes a new temporary password for a student who is waiting or never used theirs.
 // A paid sign-up is marked app_metadata.login = "waiting", banned from signing in and suspended (register.ts).
 // Approving sets "temp": the temporary password works once, then ../api/password.ts asks for their own and sets "open".
 // No mark at all = an ordinary account. Needs verify_jwt off: it checks its own caller.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { caller, clean, cors, fail, json, service, tempPassword } from "../api/util.ts";
-import { sendApproved, sendRejected } from "../api/mail.ts";
+import { caller, clean, cleanText, cors, fail, json, type Offer, offersKey, service, tempPassword, today } from "../api/util.ts";
+import { sendApproved, sendOffer, sendRejected } from "../api/mail.ts";
 
+const OFFERS_A_DAY = 100;      // the same Gmail sends logins and receipts, and Google stops it for a day at a few hundred
 type Student = { id: string; code: string; full_name: string; email: string; phone: string | null; login?: string };
 const day = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Karachi" });
 
@@ -35,15 +37,50 @@ Deno.serve(async (req) => {
     return data ? { ...data, login: (await db.auth.admin.getUserById(id)).data?.user?.app_metadata?.login } : null;
   };
 
+  const offersLeft = async () => {
+    const { count } = await db.from("audit_log").select("id", { count: "exact", head: true }).eq("action", "offer.sent").gte("created_at", new Date(Date.now() - 864e5).toISOString());
+    return Math.max(0, OFFERS_A_DAY - (count ?? OFFERS_A_DAY));
+  };
+
   if (action === "states") {
-    const states: Record<string, string> = {};
+    const states: Record<string, string> = {}, no: string[] = [], offers: Record<string, Offer> = {};
     for (let page = 1; page <= 20; page++) {
       const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
       if (error) return fail(req, "server", 500);
       for (const u of data.users) if (["waiting", "temp"].includes(u.app_metadata?.login)) states[u.id] = u.app_metadata.login;
+      for (const u of data.users) { if (u.app_metadata?.offers === "no") no.push(u.id); if (u.app_metadata?.offer) offers[u.id] = u.app_metadata.offer; }
       if (data.users.length < 1000) break;
     }
-    return json(req, { ok: true, states });
+    return json(req, { ok: true, states, no, offers, left: await offersLeft() });
+  }
+
+  if (action === "offer") {
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x: unknown) => clean(x, 40)))].slice(0, 5) as string[], price = Math.round(Number(b.price)), until = clean(b.until, 10), note = cleanText(b.note, 600);
+    const { data: plan } = await db.from("plans").select("id, name, price_pkr, audience, active, whole_period, features").eq("id", clean(b.plan, 20)).maybeSingle();
+    if (!ids.length || !plan?.active || plan.audience !== "student" || !(plan.price_pkr > 0)) return fail(req, "plan");
+    if (!(price >= 100 && price <= plan.price_pkr)) return fail(req, "price");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || isNaN(Date.parse(until)) || until < today() || Date.parse(until) > Date.now() + 90 * 864e5) return fail(req, "until");
+    const left = await offersLeft();
+    if (ids.length > left) return fail(req, "offer_limit", 429);
+    const one = async (id: string): Promise<string> => {
+      const { data: s } = await db.from("profiles").select("id, full_name, email, status, email_ok").eq("id", id).eq("role", "student").maybeSingle();
+      if (!s || s.status !== "active") return "closed";
+      if (!s.email_ok) return "unconfirmed";
+      const was = (await db.auth.admin.getUserById(id)).data?.user?.app_metadata ?? {}, old = was.offer as Offer | undefined;
+      if (was.offers === "no") return "said_no";
+      if (was.login === "waiting") return "closed";
+      if (old && Date.parse(old.at) > Date.now() - 864e5) return "just_sent";
+      const { data: e } = await db.rpc("entitlement", { p_student: id }), ent = Array.isArray(e) ? e[0] : e;
+      if (!ent || ent.source !== "free") return "paid";
+      const { error } = await db.auth.admin.updateUserById(id, { app_metadata: { offer: { plan: plan.id, price, until, at: new Date().toISOString() } } });      // first, so the price is there when they open the email
+      if (error) { console.error("offer", error.message); return "failed"; }
+      const sent = await sendOffer(s.email, { name: s.full_name, id: plan.id, plan: plan.name, list: plan.price_pkr, price, once: plan.whole_period, points: (plan.features ?? []).slice(0, 4), until: day(until + "T12:00:00+05:00"), note, stop: `https://yourexaminer.com/offers?u=${id}&k=${await offersKey(id)}` });
+      if (!sent) { await db.auth.admin.updateUserById(id, { app_metadata: { offer: old ?? null } }); return "failed"; }
+      await db.from("audit_log").insert({ actor_id: me.id, action: "offer.sent", target: id, detail: { plan: plan.id, price, until } });
+      return "sent";
+    };
+    const got = await Promise.all(ids.map(one)), sent = got.filter((x) => x === "sent").length;
+    return json(req, { ok: true, results: Object.fromEntries(ids.map((id, i) => [id, got[i]])), left: left - sent });
   }
 
   if (action === "send_login") {
