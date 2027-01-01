@@ -45,6 +45,7 @@ export default async (req: Request): Promise<Response> => {
   const db = service();
   const me = await caller(req, db);
   if (!me || me.role !== "admin") return fail(req, "admins_only", 403);
+  if (me.aal !== "aal2") return fail(req, "code_needed", 403);
 
   let b: Body;
   try { b = await req.json(); } catch { return fail(req, "json"); }

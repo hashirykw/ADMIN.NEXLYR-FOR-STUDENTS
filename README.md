@@ -108,3 +108,10 @@ Designed and built by Nexlyr Solutions.
 2. To mark automatically: `supabase functions deploy api --no-verify-jwt`, save `ANTHROPIC_API_KEY` in Edge Functions, Secrets, then run `supabase/setup/when-marking-goes-live.sql`.
 - Depth 1-40 uses the light model straight away. 41-100 uses the main model in a batch. A batch slower than 12 minutes is stopped and marked directly. After 30 minutes or 3 tries the paper goes back uncounted.
 - Private spending limits per student (`plans.cap_pkr`): Rs 600 on Student, Rs 1,400 on Pro. Past it only Quick works. AI cost of failed tries is recorded.
+
+## Admin login and emails (1 January 2027)
+- A login added in Supabase, Authentication, Users with an address in `admin_invites` becomes an admin by itself (migration 016 fixed this).
+- Admins type a 6-digit code from an authenticator app after the password. The first sign-in shows the QR code. Without the code the database and the functions refuse every admin action.
+- New phone or lost app: Supabase, Authentication, Users, open the user, remove the MFA factor. The next sign-in shows a new QR code.
+- Emails need `GMAIL_USER` and `GMAIL_APP_PASSWORD` (or `RESEND_API_KEY`) under Edge Functions, Secrets. New students and parents get "We've received your registration"; admins get a bell notice with the phone number.
+- Functions: `account` = sign-up and payment slips, `api` = admin, ai-check, verify, `free` = the free checker. Deploy each with `--no-verify-jwt`.

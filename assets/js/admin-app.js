@@ -30,6 +30,34 @@
   })); }
   document.addEventListener("click", async (e) => { if (!e.target.closest("[data-signout]")) return; if (live) await db.auth.signOut(); sessionStorage.removeItem("nx-admin-preview"); location.hash = ""; location.reload(); });
 
+  // ───────── second step: the code from an authenticator app. Admins only; the database refuses an admin without it. ─────────
+  let factor = null;
+  async function codeStep() {
+    const M = db.auth.mfa, { data: lv } = await M.getAuthenticatorAssuranceLevel();
+    if (lv && lv.currentLevel === "aal2") return true;
+    const { data: L, error } = await M.listFactors(), all = (L && L.all) || [], done = all.find((f) => f.factor_type === "totp" && f.status === "verified");
+    $("#loginForm").hidden = true; $("#otpForm").hidden = false; $("#oErr").hidden = true; $("#oNew").hidden = true;
+    $("#oH").textContent = done ? "Enter your code." : "Add your authenticator."; $("#oP").textContent = done ? "Open your authenticator app and type the code for YourExaminer." : "One time only. Scan this with Google Authenticator or any authenticator app, then type the code it shows.";
+    factor = done ? done.id : null;
+    if (!done) {
+      for (const f of all) await M.unenroll({ factorId: f.id });   // a setup that was started and never finished
+      const r = error ? { error } : await M.enroll({ factorType: "totp", issuer: "YourExaminer", friendlyName: "Admin " + new Date().toISOString().slice(0, 16) });
+      if (r.error) { otpSay("The setup didn't start. Reload the page and try again."); return false; }
+      factor = r.data.id; $("#oQr").src = r.data.totp.qr_code; $("#oUri").href = r.data.totp.uri; $("#oKey").textContent = r.data.totp.secret.replace(/(.{4})(?=.)/g, "$1 "); $("#oKey").dataset.k = r.data.totp.secret; $("#oNew").hidden = false;
+    }
+    $("#oCode").value = ""; $("#oCode").focus(); return false;
+  }
+  const otpSay = (t) => { $("#oErr").textContent = t; $("#oErr").hidden = false; };
+  $("#oKey").addEventListener("click", async (e) => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.k); toast("Key copied."); } catch (x) {} });
+  $("#oCode").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/\D/g, ""); $("#oErr").hidden = true; if (e.target.value.length === 6) $("#otpForm").requestSubmit(); });
+  $("#otpForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); const b = $("#otpForm [type=submit]"), code = $("#oCode").value; if (b.disabled) return;
+    if (code.length !== 6) return otpSay("Type all 6 digits."); if (!factor) return otpSay("Reload the page and try again.");
+    btn(b, "loading"); const { error } = await db.auth.mfa.challengeAndVerify({ factorId: factor, code }); btn(b, null);
+    if (error) { otpSay(/fetch|network/i.test(error.message) ? "No connection. Try again." : "That code didn't work. Wait for the next one and try again."); $("#oCode").select(); return; }
+    boot();
+  });
+
   // ───────── rail ─────────
   const IC = { overview: "home", visitors: "stats", leads: "bell", payments: "card", mock: "check", teachers: "people", growth: "up", students: "people", billing: "money", checks: "check", notes: "notes", lectures: "play", plans: "card", subjects: "courses", ai: "gear", settings: "gear", register: "register", assignments: "work", marks: "reports", live: "live", page: "web", look: "look" }, SD = window.NX_DASH; let bar = null;
   const ALL = () => groups.flatMap((g) => g[1]);
@@ -94,6 +122,7 @@
       $("#lErr").innerHTML = NOT ? `${NOT[0]} <a class="link" href="${esc(N.C.STUDENT_SITE)}${NOT[1]}">${NOT[2]}</a>.` : "This account is paused. Contact YourExaminer.";
       $("#lErr").hidden = false; if (live) await db.auth.signOut(); return;
     }
+    if (live && me.role === "admin" && !(await codeStep())) { $("#login").hidden = false; $("#shell").hidden = true; return; }
     N.me = me;
     views = me.role === "admin" ? N.adminViews : N.teacherViews; groups = me.role === "admin" ? N.adminGroups : N.teacherGroups;
     $("#login").hidden = true; $("#shell").hidden = false;

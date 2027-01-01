@@ -37,7 +37,9 @@ export async function caller(req: Request, db: SupabaseClient) {
   if (!data?.user) return null;
   const { data: p } = await db.from("profiles").select("id, role, code, full_name, status").eq("id", data.user.id).single();
   if (!p || p.status !== "active") return null;
-  return p as { id: string; role: "student" | "teacher" | "admin" | "parent"; code: string; full_name: string; status: string };
+  // getUser() has already checked the token, so its contents can be trusted. aal2 = the authenticator code was typed too.
+  let aal = ""; try { aal = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal ?? ""; } catch { /* stays empty */ }
+  return { ...p, aal } as { id: string; role: "student" | "teacher" | "admin" | "parent"; code: string; full_name: string; status: string; aal: string };
 }
 
 export async function ipHash(req: Request): Promise<string> {

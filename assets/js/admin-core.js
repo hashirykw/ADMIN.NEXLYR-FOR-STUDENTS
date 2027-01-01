@@ -105,7 +105,7 @@
     const { data: s } = await db.auth.getSession();
     const r = await fetch("/fn/admin", { method: "POST", headers: { apikey: C.SUPABASE_KEY, Authorization: "Bearer " + (s.session && s.session.access_token), "Content-Type": "application/json" }, body: JSON.stringify({ action, ...body }) });
     const out = await r.json().catch(() => ({ ok: false, reason: "server" }));
-    if (!out.ok) throw new Error({ email_taken: "That email already has an account.", admins_only: "Admins only.", application: "That application was already handled.", self: "You can't do that to your own account." }[out.reason] || "That didn't work (" + out.reason + ").");
+    if (!out.ok) throw new Error({ email_taken: "That email already has an account.", admins_only: "Admins only.", code_needed: "Sign in again with your authenticator code.", application: "That application was already handled.", self: "You can't do that to your own account." }[out.reason] || "That didn't work (" + out.reason + ").");
     return out;
   }
   function P_FN(action, b) {

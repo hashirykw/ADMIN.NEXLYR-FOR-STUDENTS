@@ -1,17 +1,17 @@
 // POST /functions/v1/api/verify  (JSON, signed in)  { send: true } emails a 6-digit code · { code: "123456" } checks it.
 import { allow, caller, clean, cors, fail, json, service } from "./util.ts";
-import { mailReady, sendCode } from "./mail.ts";
+import { mailReady, sendCode, sendWelcome } from "./mail.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const sha = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, "0")).join("");
 const salt = () => Deno.env.get("IP_SALT") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "nexlyr-students";
 
-/** Makes a code, stores only its hash, and emails it. false = it could not be sent. */
-export async function issueCode(db: SupabaseClient, uid: string, email: string): Promise<boolean> {
+/** Makes a code, stores only its hash, and emails it, inside the welcome email for a new student. false = it could not be sent. */
+export async function issueCode(db: SupabaseClient, uid: string, email: string, fresh?: { name: string; id?: string }): Promise<boolean> {
   if (!mailReady()) return false;
   const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
   await db.from("email_codes").upsert({ user_id: uid, hash: await sha(salt() + uid + code), tries: 0, expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), sent_at: new Date().toISOString() });
-  return await sendCode(email, code);
+  return fresh ? await sendWelcome(email, { ...fresh, code }) : await sendCode(email, code);
 }
 
 export default async (req: Request): Promise<Response> => {

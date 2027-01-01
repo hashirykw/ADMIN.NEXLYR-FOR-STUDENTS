@@ -51,6 +51,17 @@
       <div class="row"><button class="btn btn-line btn-sm" type="button" data-preview="admin">Admin</button><button class="btn btn-line btn-sm" type="button" data-preview="teacher">Teacher</button></div>
     </div>
   </form>
+  <form class="panel form login-card" id="otpForm" novalidate hidden>
+    <div><h1 id="oH"></h1><p class="muted" id="oP"></p></div>
+    <div class="otp-new" id="oNew" hidden>
+      <img id="oQr" alt="QR code to scan with your authenticator app" width="176" height="176">
+      <div><p>On your phone? <a class="link" id="oUri" href="#">Open it in the app</a>, or type this key in the app:</p><button type="button" class="otp-key" id="oKey" aria-label="Copy the key"></button></div>
+    </div>
+    <div class="field"><label for="oCode">6-digit code</label><input class="input otp-in" id="oCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required></div>
+    <p class="note note-bad" id="oErr" role="alert" hidden></p>
+    <button class="btn btn-primary btn-lg" type="submit">Open the panel</button>
+    <button class="link" type="button" data-signout>Use another account</button>
+  </form>
 </main>
 
 <!-- app -->

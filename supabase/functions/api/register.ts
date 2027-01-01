@@ -8,6 +8,7 @@
 // Improves on the englishwithsxa fee-slip flow: the account exists the moment the form is sent
 // (the student can sign in and use the Free plan straight away), the slip is tied to that account,
 // and the admin gets a bell notification instead of a WhatsApp forward.
+import { sendWelcome } from "./mail.ts";
 import { issueCode } from "./verify.ts";
 import { allow, clean, cors, emailOk, examDate, fail, ipHash, json, notifyAdmins, phoneOk, saveSlip, service } from "./util.ts";
 
@@ -63,7 +64,9 @@ export default async (req: Request): Promise<Response> => {
     const { error: roleErr } = await db.rpc("set_role", { p_user: made.user.id, p_role: "parent" });
     const { data: link } = await db.rpc("link_child", { p_code: code, p_parent: made.user.id });
     if (roleErr || !link?.ok) { await db.auth.admin.deleteUser(made.user.id); return fail(req, "server", 500); }
-    return json(req, { ok: true, kind, child: link.name });
+    const mailed = await sendWelcome(email, { name });
+    await notifyAdmins(db, "New parent: contact them", `${name} · ${phone}. The email promises 1 to 2 working hours.`, "/#students");
+    return json(req, { ok: true, kind, child: link.name, mailed });
   }
 
   // ───────── student account ─────────
@@ -101,7 +104,8 @@ export default async (req: Request): Promise<Response> => {
   const { error: keyErr } = await db.from("signup_keys").insert({ user_id: uid, email_key: keys?.email, phone_key: keys?.phone, device_key: device });
   if (keyErr) { await db.auth.admin.deleteUser(uid); return fail(req, (await db.rpc("signup_taken", { p_email: email, p_phone: phone, p_device: device })).data || "server", 409); }
   const { data: profile } = await db.from("profiles").select("code").eq("id", uid).single();
-  const mailed = await issueCode(db, uid, email);
+  const mailed = await issueCode(db, uid, email, { name, id: profile?.code });
+  await notifyAdmins(db, "New student: contact them", `${name} (${profile?.code}) · ${phone} · ${planRow.name}. The email promises 1 to 2 working hours.`, "/#students");
   const from = clean(form.get("from"), 20);                            // a friend's link
   const friend = from ? !!(await db.rpc("set_inviter", { p_student: uid, p_code: from })).data : false;
 
