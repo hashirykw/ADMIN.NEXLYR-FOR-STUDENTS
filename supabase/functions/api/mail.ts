@@ -28,6 +28,13 @@ async function send(to: string, subject: string, body: string, text: string): Pr
   } catch (e) { console.error("mail", String((e as Error)?.message ?? e).slice(0, 200)); return false; }
 }
 
+/** Gmail takes about 7 seconds. This lets the email finish after we have answered, so nobody waits for it.
+ *  true = sent, or still on its way; false = we already know it failed. */
+export function onItsWay(mail: Promise<boolean>): Promise<boolean> {
+  (globalThis as unknown as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(mail);
+  return Promise.race([mail, new Promise<boolean>((ok) => setTimeout(() => ok(true), 400))]);
+}
+
 const HOW = "Type this code on YourExaminer to confirm your email. It works for 30 minutes.";
 export const sendCode = (to: string, code: string) =>
   send(to, `${code} is your YourExaminer code`, html("Confirm your email", big(code) + line(`${HOW} If you didn't ask for it, ignore this email.`)), `Your YourExaminer code is ${code}. ${HOW}`);
